@@ -1,0 +1,17 @@
+# Keeps this fork in step with tmdict/stargazer (added 12 Dec 2026 at Bryce's request, for the afkj-artefacts trackers).
+# Runs daily and on demand. It only merges upstream's main into this fork's main; nothing is built or run.
+name: Sync from upstream
+on:
+  schedule:
+    - cron: '17 3 * * *'   # daily, 11:17 SGT
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge upstream into main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X POST repos/${{ github.repository }}/merge-upstream -f branch=main
