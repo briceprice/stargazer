@@ -8,6 +8,7 @@ import type {
 import { installPopupLinkGuard } from '@/composables/usePopupLink'
 import {
   guidePath,
+  HD_INTERACTIONS_PATH,
   HD_SHOP_PATH,
   HD_SHOP_PROBABILITY_PATH,
   SL_GENERATOR_PATH,
@@ -19,6 +20,7 @@ import { helpPath } from '@/lib/help'
 import { APP_LOCALES, SKILL_LOCALE_CODES, type SkillLocale } from '@/lib/types/i18n'
 import { isChunkLoadError, reloadOntoCurrentBuild } from '@/utils/chunkRecovery'
 import { loadSkillLocale } from '@/utils/skillLocale'
+import { warmSkillNotes } from '@/utils/skillNotes'
 
 /**
  * Shared route definitions used by both SPA and SSG modes.
@@ -35,19 +37,22 @@ const SKILL_LOCALE_PATTERN = SKILL_LOCALE_CODES.join('|')
 // The locale chunk must be warm before a skill route renders: vite-ssg
 // renders each route exactly once with no Suspense, so an un-awaited chunk
 // would bake fallback text into the static HTML (and the meta description
-// would be scraped from the wrong language). Client navigation shares the
-// warm-up, so SkillSections stays a synchronous component.
+// would be scraped from the wrong language). The hero's notes are warmed with
+// it, so the static HTML has them. Client navigation shares the warm-up, so
+// SkillSections stays a synchronous component.
 //
 // A global beforeResolve, not beforeEnter on the record: beforeEnter skips
 // param-only navigation, and the globe menu's locale switch is exactly that
 // (same record, new :textLocale).
-async function warmSkillLocale(
+async function warmSkillPage(
   to: RouteLocationNormalized,
   from: RouteLocationNormalized,
 ): Promise<boolean | void> {
   if (to.name !== 'skill') return
+  const textLocale = to.params.textLocale as SkillLocale
+  const notes = warmSkillNotes(to.params.name as string, textLocale)
   try {
-    await loadSkillLocale(to.params.textLocale as SkillLocale)
+    await loadSkillLocale(textLocale)
   } catch {
     // Chunk fetch failed: offline, or a stale tab importing a re-hashed chunk
     // after a deploy. A hard navigation picks up fresh HTML and chunk URLs; on
@@ -58,6 +63,7 @@ async function warmSkillLocale(
       return false
     }
   }
+  await notes
 }
 
 // A stale tab's failed route chunk would leave vue-router swallowing the
@@ -74,7 +80,7 @@ function installChunkErrorRecovery(router: Router): void {
 // the guard set cannot drift between them.
 export function installRouterGuards(router: Router): void {
   // Awaited by each pre-render's navigation, so baked pages carry real text.
-  router.beforeResolve(warmSkillLocale)
+  router.beforeResolve(warmSkillPage)
   installChunkErrorRecovery(router)
   installPopupLinkGuard(router)
 }
@@ -177,6 +183,11 @@ export const routes: RouteRecordRaw[] = [
     path: HD_SHOP_PROBABILITY_PATH,
     name: 'guide-hd-shop-probability',
     component: () => import('@/views/GuideHdShopProbabilityView.vue'),
+  },
+  {
+    path: HD_INTERACTIONS_PATH,
+    name: 'guide-hd-interactions',
+    component: () => import('@/views/GuideHdInteractionsView.vue'),
   },
   // Help exists per app locale: its content is hand-written in those.
   ...APP_LOCALES.map((locale) => ({

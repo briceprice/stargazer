@@ -11,6 +11,7 @@ import { packModule } from './scripts/packModule.ts'
 import {
   GUIDE_PAGES,
   guidePath,
+  HD_INTERACTIONS_PATH,
   HD_SHOP_PATH,
   HD_SHOP_PROBABILITY_PATH,
   SL_GENERATOR_PATH,
@@ -52,6 +53,7 @@ function getSSGRoutes(): string[] {
     WWW_PATH,
     HD_SHOP_PATH,
     HD_SHOP_PROBABILITY_PATH,
+    HD_INTERACTIONS_PATH,
   ]
 
   // Help exists only in the app locales.
@@ -83,10 +85,10 @@ function extractContentDescription(html: string): string | null {
   if (!articleMatch) return null
 
   // `<p` must be followed by whitespace or `>` so `<path>` (svg) doesn't match.
-  // The numbers line under a skill heading (SkillSection's `.skill-meta`) is a
-  // paragraph too, but it is labels and figures, not the skill's text.
-  const paragraphs = [...articleMatch[1].matchAll(/<p(\s[^>]*)?>([\s\S]*?)<\/p>/g)].filter(
-    (m) => !/\bskill-meta\b/.test(m[1] ?? ''),
+  // Only the skill's own text counts (SkillSection's `.skill-level-desc`): the
+  // numbers line under a heading and a hero's notes are paragraphs too.
+  const paragraphs = [...articleMatch[1].matchAll(/<p(\s[^>]*)?>([\s\S]*?)<\/p>/g)].filter((m) =>
+    /\bskill-level-desc\b/.test(m[1] ?? ''),
   )
   if (paragraphs.length === 0) return null
 

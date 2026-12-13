@@ -2,6 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { GLOSSARY } from '@/lib/glossary'
+import { DUEL_HERO_PARTS, DUEL_ITEM_PARTS } from '@/lib/hd/interactions'
 import { APP_LOCALES } from '@/lib/types/i18n'
 import { formatToCamelCase } from '@/utils/nameFormatting'
 
@@ -12,6 +14,10 @@ import { formatToCamelCase } from '@/utils/nameFormatting'
  *     lose a `{placeholder}` in one language
  *  3. a hero note could exist in some app locales only, and its page would
  *     silently show another language's
+ *  4. a hero's Honor Duel part could lack a language, or cover a skill the
+ *     list of parts does not name, whose skill page would then show no link
+ *  5. a part or a Glossary explanation found by its file name alone could
+ *     lack a language, or match no term, and show nothing with no error
  *
  * Key resolution mirrors localeLoader: app/character/artifact/game keys are flat
  * filenames (subfolders are organizational).
@@ -109,6 +115,55 @@ describe('locale files', () => {
         expect(files, `${slug} (${locale})`).toContain(`${formatToCamelCase(slug)}.${locale}.vue`)
       }
     }
+  })
+
+  it('every Honor Duel hero part exists in each app locale and covers its listed skills', () => {
+    const dir = 'src/content/hd/hero'
+    expect(readdirSync(dir).sort()).toEqual(Object.keys(DUEL_HERO_PARTS).sort())
+    for (const [slug, slots] of Object.entries(DUEL_HERO_PARTS)) {
+      for (const locale of APP_LOCALES) {
+        const file = join(dir, slug, `${formatToCamelCase(slug)}.${locale}.vue`)
+        const covered = [...readFileSync(file, 'utf-8').matchAll(/slot-key="([a-z0-9]+)"/g)]
+        expect(
+          covered.map((m) => m[1]),
+          `${slug} (${locale})`,
+        ).toEqual([...slots])
+      }
+    }
+  })
+
+  it('every Honor Duel item part exists in each app locale and names items the mode has', () => {
+    const dir = 'src/content/hd/item'
+    expect(readdirSync(dir).sort()).toEqual(Object.keys(DUEL_ITEM_PARTS).sort())
+    const items = ['equipment', 'artifact', 'artifact/inactive'].flatMap((folder) =>
+      readdirSync(join('src/data/hd', folder)).map((file) => file.replace('.json', '')),
+    )
+    // An item's details link to the one part that is about it.
+    const listed = Object.entries(DUEL_ITEM_PARTS).flatMap(([key, others]) => [key, ...others])
+    expect(new Set(listed).size, 'an item in two parts').toBe(listed.length)
+    expect(items).toEqual(expect.arrayContaining(listed))
+    for (const key of Object.keys(DUEL_ITEM_PARTS)) {
+      const files = readdirSync(join(dir, key))
+      for (const locale of APP_LOCALES) {
+        expect(files, `${key} (${locale})`).toContain(`${formatToCamelCase(key)}.${locale}.vue`)
+      }
+    }
+  })
+
+  it('every general Honor Duel part and Glossary explanation exists in each app locale', () => {
+    const namesIn = (dir: string): string[] => {
+      const files = readdirSync(dir)
+      const names = [...new Set(files.map((file) => file.split('.')[0]!))]
+      for (const name of names) {
+        for (const locale of APP_LOCALES) {
+          expect(files, `${name} (${locale})`).toContain(`${name}.${locale}.vue`)
+        }
+      }
+      return names
+    }
+    namesIn('src/content/hd/general')
+    const terms = Object.values(GLOSSARY).flat().map(formatToCamelCase)
+    expect(terms).toEqual(expect.arrayContaining(namesIn('src/content/glossary')))
   })
 
   it('every literal t() key in src resolves to an existing entry', () => {

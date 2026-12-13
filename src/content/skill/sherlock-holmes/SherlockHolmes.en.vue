@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import GridSnippet from '@/components/grid/GridSnippet.vue'
+import GridSnippetRow from '@/components/grid/GridSnippetRow.vue'
 import SkillSnippet from '@/components/skill/SkillSnippet.vue'
 import SkillSnippets from '@/components/skill/SkillSnippets.vue'
+import RuleSymmetricalTile from '@/content/rule/SymmetricalTile.vue'
 import { gridStyles } from './SherlockHolmes.data'
 </script>
 
@@ -10,14 +12,14 @@ import { gridStyles } from './SherlockHolmes.data'
     <template #ultimate>
       <SkillSnippet title-key="guide-targeting">
         <p>
-          Before the battle starts, Sherlock Holmes summons his projection on his symmetrical tile
-          (the mirror position across the grid's center). The simulation covers his symmetrical tile
-          plus the six tiles around it.
+          Before the battle starts, Sherlock Holmes summons his projection on his symmetrical tile.
+          The simulation covers his symmetrical tile plus the six tiles around it.
         </p>
-        <div style="text-align: center">
-          <GridSnippet :grid-style="gridStyles.fullArea" layout="inline" />
-          <GridSnippet :grid-style="gridStyles.edgeArea" layout="inline" />
-        </div>
+        <RuleSymmetricalTile />
+        <GridSnippetRow>
+          <GridSnippet :grid-style="gridStyles.fullArea" />
+          <GridSnippet :grid-style="gridStyles.edgeArea" />
+        </GridSnippetRow>
       </SkillSnippet>
       <SkillSnippet title-key="summon">
         <p>The projection Sherlock Holmes summons before battle is considered a summon.</p>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import GridSnippet from '@/components/grid/GridSnippet.vue'
 import SkillSnippet from '@/components/skill/SkillSnippet.vue'
 import SkillSnippets from '@/components/skill/SkillSnippets.vue'
+import { gridStyles } from './Perseus.data'
 </script>
 
 <template>
@@ -18,6 +20,20 @@ import SkillSnippets from '@/components/skill/SkillSnippets.vue'
           신의 가호 Lv. 3의 효과를 발동하려면 서로 다른 두 아군의 버프가 동시에 적용되어 있어야
           합니다.
         </p>
+      </SkillSnippet>
+    </template>
+    <template #ultimate>
+      <SkillSnippet title-key="interaction">
+        <p>
+          전투 시작 시 페르세우스 앞 타일에 적이 있으면, 궁극기를 바로 쓸 수 있는 에너지가 있어도
+          먼저 일반 공격을 한 번 합니다. 전투 시작 시 그 타일에 소환된 유닛(예: 페기의 병사)도
+          여기에 포함됩니다.
+        </p>
+        <p>
+          맵 V에서는 양쪽 진영의 타일이 두 곳에서 맞닿아 있으며, 아래 그림의 금색 타일이 그
+          자리입니다. 그중 한 타일에 있는 페르세우스의 바로 앞에는 적이 배치될 수 있습니다.
+        </p>
+        <GridSnippet :grid-style="gridStyles.mapV" />
       </SkillSnippet>
     </template>
   </SkillSnippets>
