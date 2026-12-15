@@ -9,13 +9,14 @@ import {
 import { closeDropdowns } from '@/composables/useDropdown'
 import { useScrollLock } from '@/composables/useScrollLock'
 
-// Shared side panel: a card column on desktop, a drag-to-resize pull-up sheet
-// on mobile.
+// Shared side panel: a card column or the panel of an edge drawer on desktop,
+// a drag-to-resize pull-up sheet on mobile.
 // The slot holds the page's content (tabs / hero list); its own fill + scroll
 // stays in the page since each content component scrolls differently.
 const {
   initialExpanded = false,
   desktopRail = true,
+  desktopDrawer = false,
   flush = false,
 } = defineProps<{
   /** Start expanded (vs. peeked) on first mobile mount. */
@@ -26,6 +27,12 @@ const {
    * page below the grid (the single-column 5 v 5 layout). Mobile is a sheet either way.
    */
   desktopRail?: boolean
+  /**
+   * Above the phone layout: the panel of a drawer on the window's right edge.
+   * It fills the height of the holder the page slides, and its frame is open
+   * on the right.
+   */
+  desktopDrawer?: boolean
   /** No padding of its own on wide screens, for content that pads itself (a TabView). */
   flush?: boolean
 }>()
@@ -85,7 +92,7 @@ const onBackdropClick = () => {
 }
 
 // Imperative open for "tap the empty content to reveal the panel": a no-op on
-// desktop, where the panel column is always visible (there's no sheet).
+// desktop, where there is no sheet.
 const expand = () => {
   if (narrow.value) sheetExpanded.value = true
 }
@@ -124,6 +131,7 @@ const onSheetClickCapture = (e: MouseEvent) => {
       'is-snapping': snapping,
       'is-collapsed': !expanded,
       'desktop-rail': desktopRail,
+      'desktop-drawer': desktopDrawer,
     }"
     :style="[sheetVars, sheetStyle]"
     @click.capture="onSheetClickCapture"
@@ -181,6 +189,17 @@ const onSheetClickCapture = (e: MouseEvent) => {
   }
 }
 
+@media (min-width: 769px) {
+  .bottom-sheet.desktop-drawer {
+    height: 100%;
+    max-height: none;
+    border-right: 0;
+    border-radius: var(--panel-radius) 0 0 var(--panel-radius);
+    box-shadow: var(--shadow-float);
+    container-type: inline-size;
+  }
+}
+
 .sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -202,7 +221,7 @@ const onSheetClickCapture = (e: MouseEvent) => {
     z-index: 800;
     overflow: hidden;
     transform: translateY(calc(var(--sheet-expanded) - var(--sheet-peek)));
-    transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+    transition: transform 0.5s var(--ease-sheet);
   }
   .bottom-sheet.is-dragging,
   .bottom-sheet.is-snapping {
