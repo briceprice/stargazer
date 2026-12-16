@@ -10,12 +10,13 @@ import type { GlossaryGroup } from '@/lib/glossary'
 import type { AppLocale } from '@/lib/types/i18n'
 import type { SkillGlossary } from '@/lib/types/skill'
 import en from '@/pack/text/skill/en/_glossary.json'
+import ja from '@/pack/text/skill/ja/_glossary.json'
 import ko from '@/pack/text/skill/ko/_glossary.json'
 import zh from '@/pack/text/skill/zh/_glossary.json'
 import { useGameDataStore } from '@/stores/gameData'
 import { useI18nStore } from '@/stores/i18n'
 import { setupGuideContentMeta } from '@/utils/contentMeta'
-import { glossaryGroups } from '@/utils/glossary'
+import { glossaryColumns, glossaryGroups } from '@/utils/glossary'
 import { formatToCamelCase } from '@/utils/nameFormatting'
 import { appLabel } from '@/utils/skillLabels'
 
@@ -24,7 +25,7 @@ import '@/styles/guide.css'
 
 // In the page's own bundle, so it pre-renders with its text. The same files
 // ride the skill text's language chunks; the bundler keeps one copy of each.
-const PACKS: Record<AppLocale, SkillGlossary> = { en, ko, zh }
+const PACKS: Record<AppLocale, SkillGlossary> = { en, ja, ko, zh }
 
 // A term's longer explanation, written per language (content/glossary) and
 // shown closed under its description.
@@ -60,18 +61,19 @@ const query = ref('')
 
 const shown = computed(() => {
   const wanted = query.value.trim().toLowerCase()
-  if (!wanted) return groups.value
   return groups.value
     .map(({ group, terms }) => ({
       group,
       terms: terms.filter(
         (term) =>
+          !wanted ||
           term.name.toLowerCase().includes(wanted) ||
           term.description?.toLowerCase().includes(wanted) ||
           term.note?.toLowerCase().includes(wanted),
       ),
     }))
     .filter(({ terms }) => terms.length > 0)
+    .map(({ group, terms }) => ({ group, count: terms.length, columns: glossaryColumns(terms) }))
 })
 
 // The term the address links to. `:target` holds only for a row that was on
@@ -101,37 +103,41 @@ const linked = computed(() => (mounted.value ? route.hash.slice(1) : ''))
 
         <p v-if="shown.length === 0" class="none">{{ label('glossary-none') }}</p>
 
-        <section v-for="{ group, terms } in shown" :id="group" :key="group" class="group">
+        <section v-for="{ group, count, columns } in shown" :id="group" :key="group" class="group">
           <h2>
             {{ label(GROUP_LABEL[group]) }}
-            <small>{{ terms.length }}</small>
+            <small>{{ count }}</small>
           </h2>
-          <dl>
-            <div
-              v-for="term in terms"
-              :id="term.key"
-              :key="term.key"
-              class="term"
-              :class="{ linked: term.key === linked }"
-            >
-              <dt>
-                <a :href="`#${term.key}`">{{ term.name }}</a>
-              </dt>
-              <dd>
-                <p v-if="term.description" class="reading-secondary">{{ term.description }}</p>
-                <p v-if="term.note" class="reading-meta">{{ term.note }}</p>
-                <component :is="more(term.key)" v-if="more(term.key)" />
-                <img
-                  v-if="term.picture"
-                  :src="term.picture"
-                  :alt="term.description ? '' : term.name"
-                  width="464"
-                  height="348"
-                  loading="lazy"
-                />
-              </dd>
+          <div class="reading-columns">
+            <div v-for="(half, h) in columns" :key="h" class="reading-columns-half">
+              <dl v-for="(part, p) in half" :key="p" class="reading-columns-part">
+                <div
+                  v-for="term in part"
+                  :id="term.key"
+                  :key="term.key"
+                  class="term"
+                  :class="{ linked: term.key === linked }"
+                >
+                  <dt>
+                    <a :href="`#${term.key}`">{{ term.name }}</a>
+                  </dt>
+                  <dd>
+                    <p v-if="term.description" class="reading-secondary">{{ term.description }}</p>
+                    <p v-if="term.note" class="reading-meta">{{ term.note }}</p>
+                    <component :is="more(term.key)" v-if="more(term.key)" />
+                    <img
+                      v-if="term.picture"
+                      :src="term.picture"
+                      :alt="term.description ? '' : term.name"
+                      width="464"
+                      height="348"
+                      loading="lazy"
+                    />
+                  </dd>
+                </div>
+              </dl>
             </div>
-          </dl>
+          </div>
         </section>
       </div>
     </article>
@@ -187,7 +193,7 @@ dl {
   padding: 12px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
-.term:first-child {
+.reading-columns-half:first-child > .reading-columns-part:first-child > .term:first-child {
   border-top: none;
 }
 .term:target,
@@ -229,6 +235,18 @@ dd p + img {
   margin: 24px 0 0;
   color: var(--reading-muted);
   opacity: 1;
+}
+
+@media (min-width: 1220px) {
+  .reading-columns::before,
+  .reading-columns::after {
+    top: 12px;
+    bottom: 12px;
+  }
+  .term {
+    grid-template-columns: minmax(0, 1fr);
+    border-top: none;
+  }
 }
 
 @container (max-width: 820px) {
