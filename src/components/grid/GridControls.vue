@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import DriveSyncButton from '@/components/DriveSyncButton.vue'
+import DataButton from '@/components/DataButton.vue'
 import GridFormatMenu from '@/components/grid/GridFormatMenu.vue'
 import GridGenerateButton from '@/components/grid/GridGenerateButton.vue'
 import GridInfoToggle from '@/components/grid/GridInfoToggle.vue'
@@ -47,8 +47,8 @@ defineProps<{
   // Two-step confirm on Clear, whose armed step also offers clearing one side
   // (Teams only; the Arena clears instantly).
   confirmClear?: boolean
-  // Shows the Drive button after Download (Teams only).
-  showDriveSync?: boolean
+  // Shows the Data button after Download (Teams only).
+  showDataButton?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -106,7 +106,7 @@ const clearSides = computed((): ClearSide[] =>
           <IconDownload :size="14" class="btn-icon" />
           <span class="btn-text">{{ i18n.t('app.download') }}</span>
         </button>
-        <DriveSyncButton v-if="showDriveSync" labelled />
+        <DataButton v-if="showDataButton" />
         <ClearButton
           v-if="!hideTeamControls"
           :confirm-first="confirmClear"
@@ -160,26 +160,29 @@ const clearSides = computed((): ClearSide[] =>
 }
 
 @media (max-width: 768px) {
+  .grid-controls {
+    gap: 10px;
+  }
   .controls-row {
-    gap: 6px;
+    gap: 10px 6px;
   }
   .controls-row.controls-actions {
-    gap: 18px;
+    column-gap: 18px;
   }
 }
 
 @media (max-width: 480px) {
   .controls-row {
-    gap: 5px;
+    column-gap: 5px;
   }
   .controls-row.controls-actions {
-    gap: 7px;
+    column-gap: var(--control-group-gap);
   }
 }
 
 @media (max-width: 374px) {
   .controls-toggles {
-    gap: 3px;
+    column-gap: 3px;
   }
 }
 </style>

@@ -232,8 +232,9 @@
   --control-height-tablet: 34px;
   --control-height-mobile: 30px;
   --control-group-gap: var(--spacing-sm);
-  --toggle-chip-padding-tablet: 5px 11px;
-  --toggle-chip-padding-mobile: 4px 10px;
+  --corner-dot-overhang: 4px;
+  --toggle-chip-padding-tablet: 4px 10px;
+  --toggle-chip-padding-mobile: 3px 9px;
   --toggle-chip-font-size-tablet: 0.78rem;
   --toggle-chip-font-size-mobile: 0.74rem;
   --toggle-chip-caret-size: 0.7rem;

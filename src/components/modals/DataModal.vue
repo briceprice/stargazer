@@ -38,7 +38,7 @@ const rostersTransfer = useRostersTransfer({ activate: false })
 const { report: reportTeams } = useTeamLibraryFeedback()
 const { report: reportRosters } = useRosterFeedback()
 const drive = useDriveSync()
-const { account, syncing, status, statusText, deleteAsk, deleteQuestion, cardWanted } = drive
+const { account, syncing, needsPress, statusText, deleteAsk, deleteQuestion, cardWanted } = drive
 
 const cards = computed(() => [
   {
@@ -98,7 +98,7 @@ watch(
   { immediate: true },
 )
 
-// A card's key arms its Delete all, 'drive' arms Delete Drive copy and
+// A card's key arms its Delete, 'drive' arms Delete Drive copy and
 // 'clear' arms Clear data.
 const { armed, confirm, disarm } = useArmedConfirm()
 // The popup stays mounted while closed, so an armed button would still be
@@ -153,7 +153,7 @@ const clearData = (): void => {
             @click="confirmed(card.key, card.deleteAll)"
           >
             <IconTrash :size="14" aria-hidden="true" />
-            <ConfirmLabel :armed="armed === card.key" :label="i18n.t('app.delete-all')" />
+            <ConfirmLabel :armed="armed === card.key" :label="i18n.t('app.delete')" />
           </button>
         </div>
         <p class="reading-meta">{{ card.note }}</p>
@@ -170,10 +170,7 @@ const clearData = (): void => {
         {{ i18n.t('app.connected-as', { address: account }) }}
       </p>
       <p v-if="statusText" class="reading-meta drive-status" aria-live="polite">
-        <span
-          v-if="status === 'problem' || status === 'waiting' || status === 'stale'"
-          class="drive-dot"
-        />
+        <span v-if="needsPress.teams || needsPress.rosters" class="drive-dot" />
         {{ statusText }}
       </p>
       <div v-if="deleteQuestion" class="drive-question">

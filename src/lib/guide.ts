@@ -17,6 +17,9 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
 export const guidePath = (page: GuidePage): string =>
   page === 'index' ? '/guide' : `/guide/${page}`
 
+/** A term's entry on the Glossary page. */
+export const glossaryTermPath = (key: string): string => `${guidePath('glossary')}#${key}`
+
 // The PvP team generator and Who Would Win?, beside the season reports,
 // each pre-rendered with its heading alone (GuideSlView, GuideWwwView), the
 // rules the generator places its heroes by, and the lists those rules read.
@@ -36,4 +39,3 @@ export const HD_SHOP_PROBABILITY_PATH = '/guide/hd/shop/probability'
 export const HD_INTERACTIONS_PATH = '/guide/hd/interactions'
 
 export const TOTO_SITE_URL = 'https://honorduel.afkj.workers.dev/'
-export const TOTO_DISCORD_URL = 'https://discord.gg/nj6g2Gdfj'

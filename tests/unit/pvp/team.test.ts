@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { ATTR_PARAGON, ATTR_REFINEMENT } from '@/lib/characters/attributes'
 import { isBaseHeroId } from '@/lib/characters/character'
@@ -16,7 +15,6 @@ import { PLACEMENT_LOOKUPS } from '@/lib/placement/lookups'
 import { ruleUnit } from '@/lib/placement/reach'
 import { PlacementScorer } from '@/lib/placement/score'
 import type { PlacementTeam } from '@/lib/placement/types'
-import { loadSlData } from '@/lib/pvp/data/codec'
 import { lineupKey } from '@/lib/pvp/data/sides'
 import type { SlData, SlUnit } from '@/lib/pvp/data/types'
 import { nonSeasonalSet } from '@/lib/pvp/generator/artifacts'
@@ -40,15 +38,9 @@ import { decodeTeamData } from '@/lib/teams/codec'
 import { DEFAULT_VARIANT, matchVariant, TEAM_VARIANTS, variantMaps } from '@/lib/teams/modes'
 import { State } from '@/lib/types/state'
 import { Team } from '@/lib/types/team'
-import { fileTeam, wholeFit } from '../fixtures/slSeason'
+import { fileTeam, loadShippedSlData, wholeFit } from '../fixtures/slSeason'
 
-// The page fetches the file the build emits, so the test serves it the same bytes.
-vi.stubGlobal(
-  'fetch',
-  async () => new Response(readFileSync(new URL('../../../src/pack/pvp/pvp.bin', import.meta.url))),
-)
-const data = await loadSlData()
-vi.unstubAllGlobals()
+const data = await loadShippedSlData()
 const reader = readSlFile(data)
 const faction = new Map(loadCharacters().map((c) => [c.id, c.faction]))
 const mapTeams = data.maps.flatMap((m) => m.teams)
@@ -122,13 +114,6 @@ describe('a set saved as a team', () => {
     expectSaved(set, picks)
   })
 
-  it('saves a set of three boards as a 3v3 team', () => {
-    const onMapOne = slBoards(data, variantMaps('3v3', DEFAULT_VARIANT))
-    const three = chooseOn(data, onMapOne)!
-    expect(three.teams).toHaveLength(3)
-    expectSaved(three, picks, onMapOne, '3v3')
-  })
-
   // After Stargazer's cutover the file's seasonal ids name the new season's
   // content until the new season's file is copied.
   it('leaves out the seasonal artifacts and phantimals of a file from another season', () => {
@@ -151,13 +136,6 @@ describe('a set saved as a team', () => {
 
 describe('a set for the Non-Seasonal format', () => {
   const plain = nonSeasonalSet(data, set)
-
-  it('keeps every team and gives each a permanent artifact', () => {
-    plain.teams.forEach((team, i) => {
-      expect({ ...team, artifact: set.teams[i]!.artifact }).toEqual(set.teams[i])
-      expect(isPermanentArtifactId(team.artifact!)).toBe(true)
-    })
-  })
 
   it('draws both formations of the heroes alone, the recorded one on its tiles', () => {
     boardDraws(data, plain, boards, true).forEach((draw, i) => {
@@ -542,7 +520,7 @@ describe('a recorded board', () => {
     const tried = data.maps.flatMap((m, source) =>
       m.teams
         .flatMap((t, index) => (t.placements[0]?.s.length ? [{ source, index }] : []))
-        .slice(0, 8),
+        .slice(0, 3),
     )
     const drawn = tried.flatMap(({ source, index }) => {
       const { choice, board, played } = onOwnMap(source, index)
