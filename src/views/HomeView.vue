@@ -3,8 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 
-import CharacterSelection from '@/components/CharacterSelection.vue'
-import DebugPanel from '@/components/debug/DebugPanel.vue'
+import ArenaLists from '@/components/ArenaLists.vue'
 import DragDropProvider from '@/components/DragDropProvider.vue'
 import ArenaMapButtons from '@/components/grid/ArenaMapButtons.vue'
 import ArenaMapMenu from '@/components/grid/ArenaMapMenu.vue'
@@ -18,7 +17,6 @@ import DuelMapMenu from '@/components/hd/DuelMapMenu.vue'
 import HonorDuelTab from '@/components/hd/HonorDuelTab.vue'
 import MapEditor from '@/components/MapEditor.vue'
 import RosterPanel from '@/components/RosterPanel.vue'
-import SeasonalSelection from '@/components/SeasonalSelection.vue'
 import BottomSheet from '@/components/ui/BottomSheet.vue'
 import TabView from '@/components/ui/TabView.vue'
 import { useArenaBoards } from '@/composables/useArenaBoards'
@@ -47,6 +45,13 @@ import { useGameDataStore } from '@/stores/gameData'
 import { useGridStore } from '@/stores/grid'
 import { useGrids } from '@/stores/grids'
 import { useI18nStore } from '@/stores/i18n'
+import {
+  ARENA_TAB,
+  arenaListOfTab,
+  arenaTab,
+  tabOfArenaList,
+  type ArenaList,
+} from '@/utils/arenaLists'
 import { isNarrowBreakpoint } from '@/utils/breakpoints'
 import { duelLists, type DuelList } from '@/utils/duelLists'
 import { getDuelLinkFromUrl, getEncodedStateFromUrl } from '@/utils/linkState'
@@ -76,17 +81,18 @@ const route = useRoute()
 const { copyToClipboard, downloadAsImage } = useGridExport()
 const shareLink = useShareLink()
 
-// Tab state management
-const validTabs = ['characters', 'seasonal', 'honorDuel', 'mapEditor', 'rosters', 'debug'] as const
-type ValidTab = (typeof validTabs)[number]
+// Tab state management. The `?tab=` value names a tab of the side panel, or
+// one of the Arena tab's lists by a value of its own.
+const ownTabs = ['rosters', 'honorDuel']
 
 // The `?tab=skills` query param resolves to the dedicated /skills route.
 if (route.query.tab === 'skills') {
   router.replace('/skills')
 }
 
-const isValidTab = (tab: unknown): tab is ValidTab =>
-  validTabs.includes(tab as ValidTab) && (tab !== 'honorDuel' || HONOR_DUEL_IN_PACK)
+const isValidTab = (tab: unknown): tab is string =>
+  arenaListOfTab(tab) !== undefined ||
+  (ownTabs.includes(tab as string) && (tab !== 'honorDuel' || HONOR_DUEL_IN_PACK))
 
 const getInitialTab = (): string => {
   const tabParam = route.query.tab
@@ -95,19 +101,28 @@ const getInitialTab = (): string => {
 
 const activeTab = ref(getInitialTab())
 
-// The list on show in each tab that has lists (the tab strip's secondary tabs).
-const openLists = ref<{ honorDuel: DuelList }>({ honorDuel: 'units' })
+// The Arena tab's open list, kept while another tab is open so the tab comes
+// back on it.
+const arenaList = ref<ArenaList>(arenaListOfTab(activeTab.value) ?? 'characters')
+watch(activeTab, (tab) => {
+  arenaList.value = arenaListOfTab(tab) ?? arenaList.value
+})
+const duelList = ref<DuelList>('units')
 
-// Side panel tabs. Debug has no entry point on the page: `?tab=debug` opens it,
-// and its tab is in the strip only while it is open.
-const tabs = computed(() => [
-  {
-    key: 'characters',
-    label: i18nStore.t('app.characters'),
-    shortLabel: i18nStore.t('app.heroes'),
+// What the tab strip shows: the open tab, and the list on show in each tab
+// that has lists (its secondary tabs). A change of the Arena tab's list is a
+// change of `?tab=`.
+const openTab = computed(() => (arenaListOfTab(activeTab.value) ? ARENA_TAB : activeTab.value))
+const openLists = computed({
+  get: () => ({ [ARENA_TAB]: arenaList.value, honorDuel: duelList.value }),
+  set: (lists) => {
+    duelList.value = lists.honorDuel
+    if (lists[ARENA_TAB] !== arenaList.value) handleTabChange(tabOfArenaList(lists[ARENA_TAB]))
   },
-  { key: 'seasonal', label: i18nStore.t('app.seasonal') },
-  { key: 'mapEditor', label: i18nStore.t('app.maps') },
+})
+
+const tabs = computed(() => [
+  arenaTab(i18nStore.currentLocale),
   { key: 'rosters', label: i18nStore.t('app.rosters') },
   ...(HONOR_DUEL_IN_PACK
     ? [
@@ -118,7 +133,6 @@ const tabs = computed(() => [
         },
       ]
     : []),
-  ...(activeTab.value === 'debug' ? [{ key: 'debug', label: i18nStore.t('app.debug') }] : []),
 ])
 
 // Mobile: the side panel is a pull-up bottom sheet over the grid.
@@ -140,10 +154,10 @@ watch(targetHexId, (id) => {
 })
 
 // Mobile: a component (e.g. an on-grid artifact cell) requesting the side panel open
-// on a specific tab: switch to it and expand the sheet.
+// on a tab or on one of the Arena tab's lists: switch to it and expand the sheet.
 watch(tabRequest, (req) => {
   if (!req) return
-  activeTab.value = req.tab
+  activeTab.value = req.tab === 'rosters' ? req.tab : tabOfArenaList(req.tab)
   sheetExpanded.value = true
 })
 
@@ -152,11 +166,6 @@ watch(tabRequest, (req) => {
 watch(liftedHexId, (id) => {
   if (id !== null) sheetExpanded.value = false
 })
-
-// Debug visualization is active iff the user is on the Debug tab. Derived rather
-// than its own ref so tab is the single source of truth (browser refresh on the
-// Debug tab keeps debug on, switching away turns it off).
-const showDebug = computed(() => activeTab.value === 'debug')
 
 const { showSkills, showPerspective, currentBreakpoint, toFlags, applyFlags } = useDisplayFlags()
 
@@ -172,14 +181,14 @@ useBoardFit(boardPanel)
 
 const { prefs: gridInfoPrefs } = useGridInfoPrefs()
 
-// Opt-in tile painting, off by default: a Map-tab click then places a character like
-// the other tabs, and only turning this on makes clicks paint the selected tile. The
-// editor lives only in the Map tab, so painting is gated on both.
+// Opt-in tile painting, off by default: a click with the maps list open then places a
+// character as with any other list, and only turning this on makes clicks paint the
+// selected tile. The editor lives only in the maps list, so painting is gated on both.
 const editorEnabled = ref(false)
 const mapEditorActive = computed(() => activeTab.value === 'mapEditor' && editorEnabled.value)
 
 // Tile painting is incompatible with team view; force it off when the editor
-// turns on (not on Map-tab entry, so placing characters there keeps it). Grid
+// turns on (not when the maps list opens, so placing characters there keeps it). Grid
 // info is suppressed view-level through `info` instead, never written back to
 // the pref; the buff tiles' marks stay, since the editor paints them.
 watch(mapEditorActive, (active) => {
@@ -192,14 +201,9 @@ const info = computed(() => {
   return duelShown.value ? duelGridInfoView(view) : view
 })
 
-// Debug shows the full grid, so team view (which crops to ally tiles) doesn't apply.
-const resetForDebug = () => {
-  gridStore.teamView = false
-}
-
-const applyTabResets = (tab: string) => {
-  if (tab === 'debug') resetForDebug()
-}
+// A pick in the tab strip. The Arena tab opens on its list.
+const handleTabOpen = (tab: string) =>
+  handleTabChange(tab === ARENA_TAB ? tabOfArenaList(arenaList.value) : tab)
 
 const handleTabChange = (tab: string) => {
   activeTab.value = tab
@@ -215,8 +219,6 @@ const handleTabChange = (tab: string) => {
       tab,
     },
   })
-
-  applyTabResets(tab)
 }
 
 const arenaPick = useArenaPick()
@@ -226,6 +228,8 @@ const handleMapChange = (mapKey: string) => {
   arenaPick.drop()
   // A tile tapped before may be another side's on the new map, or hold a unit.
   clearTargetHex()
+  // As placing a hero does, so the board shows on its new map.
+  sheetExpanded.value = false
 }
 
 // A board moved off the map picked, by a saved team loaded on another map, is
@@ -242,9 +246,7 @@ watch(
 watch(
   () => route.query.tab,
   (newTab) => {
-    const tab = isValidTab(newTab) ? newTab : 'characters'
-    activeTab.value = tab
-    applyTabResets(tab)
+    activeTab.value = isValidTab(newTab) ? newTab : 'characters'
   },
 )
 
@@ -297,11 +299,6 @@ if (duelLink) {
 // is read on mount.
 if (!sharedLinkRestored && activeTab.value === 'honorDuel') duelBoard.open(null)
 
-// The initial tab comes straight from ?tab= without passing through handleTabChange,
-// so enforce its display resets here, after a restore, which can introduce the
-// conflicting flags (e.g. team view in a share link while ?tab=debug).
-applyTabResets(activeTab.value)
-
 // No restored share link: restore the stored board of the tab the page opened
 // on. Done on mount because localStorage is unavailable during SSG, so the first
 // client render matches the pre-rendered empty grid. Autosave starts after the
@@ -309,10 +306,7 @@ applyTabResets(activeTab.value)
 onMounted(() => {
   if (!sharedLinkRestored && gameDataStore.dataLoaded) {
     const flags = duelShown.value ? boards.openDuel() : boards.openArena()
-    if (flags) {
-      applyFlags(flags)
-      applyTabResets(activeTab.value)
-    }
+    if (flags) applyFlags(flags)
   }
   boards.startAutosave()
 })
@@ -349,7 +343,6 @@ const handleDownload = () => downloadAsImage({ filePrefix: 'team' })
           <GridContainer
             :context="activeContext"
             :info
-            :show-debug
             :show-skills
             :is-map-editor-mode="mapEditorActive"
             :tap-mode="isNarrowBreakpoint(currentBreakpoint)"
@@ -364,11 +357,11 @@ const handleDownload = () => downloadAsImage({ filePrefix: 'team' })
             v-model:show-perspective="showPerspective"
             v-model:show-skills="showSkills"
             v-model:team-view="gridStore.teamView"
-            :disable-team-view="mapEditorActive || activeTab === 'debug'"
-            :hide-team-controls="mapEditorActive || activeTab === 'debug'"
+            :disable-team-view="mapEditorActive"
+            :hide-team-controls="mapEditorActive"
             :hide-generate="duelShown"
             :hide-grid-info="mapEditorActive"
-            :show-format-menu="!mapEditorActive && activeTab !== 'debug' && !duelShown"
+            :show-format-menu="!mapEditorActive && !duelShown"
             @copy-link="handleCopyLink"
             @copy-image="handleCopyImage"
             @download="handleDownload"
@@ -380,36 +373,31 @@ const handleDownload = () => downloadAsImage({ filePrefix: 'team' })
           <TabView
             v-model:secondary="openLists"
             :tabs
-            :model-value="activeTab"
+            :model-value="openTab"
             fill
             eager
-            @update:model-value="handleTabChange"
+            @update:model-value="handleTabOpen"
           >
-            <template #characters>
-              <CharacterSelection :characters="gameDataStore.characters" :is-draggable="true">
+            <template #arena>
+              <ArenaLists
+                :list="arenaList"
+                :characters="gameDataStore.characters"
+                :artifacts="gameDataStore.artifacts"
+                :phantimals="gameDataStore.phantimals"
+              >
                 <template #above-icons>
                   <ArenaMapButtons />
                 </template>
-              </CharacterSelection>
-            </template>
-            <template #seasonal>
-              <SeasonalSelection
-                :artifacts="gameDataStore.artifacts"
-                :phantimals="gameDataStore.phantimals"
-                :is-draggable="true"
-              />
+                <template #maps>
+                  <MapEditor v-model:enabled="editorEnabled" @arena-selected="handleMapChange" />
+                </template>
+              </ArenaLists>
             </template>
             <template #honorDuel="{ active }">
-              <HonorDuelTab v-model:list="openLists.honorDuel" :active="active === 'honorDuel'" />
-            </template>
-            <template #mapEditor>
-              <MapEditor v-model:enabled="editorEnabled" @arena-selected="handleMapChange" />
+              <HonorDuelTab v-model:list="duelList" :active="active === 'honorDuel'" />
             </template>
             <template #rosters>
               <RosterPanel />
-            </template>
-            <template #debug>
-              <DebugPanel />
             </template>
             <template #actions>
               <DuelMapMenu v-if="duelShown" />

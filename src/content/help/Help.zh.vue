@@ -25,6 +25,7 @@ import IconLink from '@/components/ui/IconLink.vue'
 import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
+import IconTiles from '@/components/ui/IconTiles.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -131,12 +132,17 @@ const SKILL = {
           </li>
           <li>
             <span class="help-mouse"
-              >像在竞技场里一样布置每个棋盘。想交换两个棋盘，把<span class="help-inline-btn round"
-                ><IconSwap :size="10" /></span
+              >像在竞技场里一样布置每个棋盘。想更换某个棋盘的地图，点它下方的<span
+                class="help-inline-btn round neutral"
+                ><IconTiles :size="12" /></span
+              >。想交换两个棋盘，把<span class="help-inline-btn round"><IconSwap :size="10" /></span
               >拖到另一个棋盘上。</span
             >
             <span class="help-touch"
-              >像在竞技场里一样布置每个棋盘。想交换两个棋盘，先点<span class="help-inline-btn round"
+              >像在竞技场里一样布置每个棋盘。想更换某个棋盘的地图，点它下方的<span
+                class="help-inline-btn round neutral"
+                ><IconTiles :size="12" /></span
+              >。想交换两个棋盘，先点<span class="help-inline-btn round"
                 ><IconSwap :size="10" /></span
               >，再点另一个棋盘。如果显示<b>再次点击交换</b>，再点一次即可。</span
             >
@@ -281,7 +287,9 @@ const SKILL = {
       <div class="help-side">
         <p class="help-lead">修改竞技场的格子，或者画一张自己的地图。</p>
         <ol class="help-steps">
-          <li><span>在竞技场打开<b>地图</b>标签页，勾选<b>编辑图块</b>。</span></li>
+          <li>
+            <span>在竞技场打开<b>竞技场</b>标签页下的<b>地图</b>列表，勾选<b>编辑图块</b>。</span>
+          </li>
           <li>
             <span>
               选择格子类型：<b>空格</b>、<b>友方格子</b>、<b>敌人格子</b>、<b>障碍</b>或<b>可摧毁</b>。
@@ -602,10 +610,14 @@ const SKILL = {
       <div>
         <h3 class="help-col-h">侧边栏标签页</h3>
         <div class="help-rows">
+          <span class="help-tab">竞技场</span>
+          <p>四个列表：英雄、赛季、魔法配饰和地图</p>
           <span class="help-tab">英雄</span>
           <p>所有英雄，可按阵营、职业和机制筛选</p>
           <span class="help-tab">赛季</span>
-          <p>本赛季的幻灵、神器和魔法配饰</p>
+          <p>本赛季的幻灵和神器</p>
+          <span class="help-tab">魔法配饰</span>
+          <p>本赛季的魔法配饰和神话魔饰符文</p>
           <span class="help-tab">地图</span>
           <p>换一张竞技场地图，或自己画一张</p>
           <span class="help-tab">英雄池</span>
@@ -684,12 +696,6 @@ const SKILL = {
       <li>
         <IconSave :size="18" /><span
           ><b>清除</b>会清空棋盘，但仍关联到你载入的阵容，<b>保存</b>依旧会更新它。</span
-        >
-      </li>
-      <li>
-        <IconChevronRight :size="18" /><span
-          >在竞技场页面的网址后面加上
-          <kbd>?tab=debug</kbd>，可以打开隐藏的<b>调试</b>标签页，查看每个英雄走向目标的路径。</span
         >
       </li>
     </ul>

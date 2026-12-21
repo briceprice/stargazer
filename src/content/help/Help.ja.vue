@@ -25,6 +25,7 @@ import IconLink from '@/components/ui/IconLink.vue'
 import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
+import IconTiles from '@/components/ui/IconTiles.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -136,7 +137,10 @@ const SKILL = {
           </li>
           <li>
             <span
-              >各盤面は、「アリーナ」ページと同じ要領で編成します。<span class="help-mouse"
+              >各盤面は、「アリーナ」ページと同じ要領で編成します。マップを変更するには、盤面の下にある<span
+                class="help-inline-btn round neutral"
+                ><IconTiles :size="12" /></span
+              >を押します。<span class="help-mouse"
                 >2つの盤面を入れ替えるには、<span class="help-inline-btn round"
                   ><IconSwap :size="10"
                 /></span>
@@ -323,7 +327,7 @@ const SKILL = {
         <ol class="help-steps">
           <li>
             <span
-              >「アリーナ」ページで「<b>マップ</b>」タブを開き、「<b>マスを編集</b>」をオンにします。</span
+              >「アリーナ」ページで「<b>アリーナ</b>」タブの「<b>マップ</b>」リストを開き、「<b>マスを編集</b>」をオンにします。</span
             >
           </li>
           <li>
@@ -698,10 +702,14 @@ const SKILL = {
       <div>
         <h3 class="help-col-h">サイドパネルのタブ</h3>
         <div class="help-rows">
+          <span class="help-tab">アリーナ</span>
+          <p>「英雄」「シーズン」「魔法アクセ」「マップ」の4つのリスト</p>
           <span class="help-tab">英雄</span>
           <p>すべての英雄を勢力・職業・スキル効果で絞り込めます</p>
           <span class="help-tab">シーズン</span>
-          <p>今シーズンの幻霊、残響、魔法アクセ</p>
+          <p>今シーズンの幻霊と残響</p>
+          <span class="help-tab">魔法アクセ</span>
+          <p>今シーズンの魔法アクセと、ミシック魔法アクセのルーン</p>
           <span class="help-tab">マップ</span>
           <p>別のマップを選んだり、自分で描いたりできます</p>
           <span class="help-tab">手持ち</span>
@@ -796,14 +804,6 @@ const SKILL = {
         <IconSave :size="18" />
         <span
           >「<b>クリア</b>」で盤面を空にしても、読み込んだ編成は選択されたままです。「<b>保存</b>」を押すと、その編成が更新されます。</span
-        >
-      </li>
-      <li>
-        <IconChevronRight :size="18" />
-        <span
-          >「アリーナ」ページのアドレスに
-          <kbd>?tab=debug</kbd>
-          を付けると、隠し機能の「<b>デバッグ</b>」タブが表示されます。このタブでは、各英雄がターゲットへ向かう経路が描かれます。</span
         >
       </li>
     </ul>

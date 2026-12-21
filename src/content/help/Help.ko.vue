@@ -25,6 +25,7 @@ import IconLink from '@/components/ui/IconLink.vue'
 import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
+import IconTiles from '@/components/ui/IconTiles.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -140,7 +141,9 @@ const SKILL = {
           </li>
           <li>
             <span>
-              아레나에서처럼 각 맵을 구성하세요.
+              아레나에서처럼 각 맵을 구성하세요. 다른 맵으로 바꾸려면 맵 아래의
+              <span class="help-inline-btn round neutral"><IconTiles :size="12" /></span> 버튼을
+              누르세요.
               <span class="help-mouse">
                 두 맵을 서로 바꾸려면
                 <span class="help-inline-btn round"><IconSwap :size="10" /></span> 버튼을 다른 맵
@@ -333,7 +336,10 @@ const SKILL = {
         <p class="help-lead">아레나의 타일을 바꾸거나 나만의 맵을 직접 그려 보세요.</p>
         <ol class="help-steps">
           <li>
-            <span>아레나에서 <b>맵</b> 탭으로 이동해 <b>타일 편집</b>을 켜세요.</span>
+            <span
+              >아레나에서 <b>아레나</b> 탭의 <b>맵</b> 목록으로 이동해 <b>타일 편집</b>을
+              켜세요.</span
+            >
           </li>
           <li>
             <span>
@@ -715,10 +721,14 @@ const SKILL = {
       <div>
         <h3 class="help-col-h">사이드 패널 탭</h3>
         <div class="help-rows">
+          <span class="help-tab">아레나</span>
+          <p>영웅, 시즌, 주문석, 맵의 네 가지 목록</p>
           <span class="help-tab">영웅</span>
           <p>모든 영웅과 진영, 직업, 메커니즘 필터</p>
           <span class="help-tab">시즌</span>
-          <p>이번 시즌의 팬텀, 메아리, 주문석</p>
+          <p>이번 시즌의 팬텀과 메아리</p>
+          <span class="help-tab">주문석</span>
+          <p>이번 시즌의 주문석과 신화 주문석 룬</p>
           <span class="help-tab">맵</span>
           <p>다른 아레나를 선택하거나 직접 그립니다</p>
           <span class="help-tab">영웅 로스터</span>
@@ -816,13 +826,6 @@ const SKILL = {
         <span>
           <b>지우기</b>는 맵을 비우지만 불러온 진형은 유지하므로, <b>저장</b>하면 그 진형이
           갱신됩니다.
-        </span>
-      </li>
-      <li>
-        <IconChevronRight :size="18" />
-        <span>
-          아레나 주소에 <kbd>?tab=debug</kbd>를 붙이면 숨겨진 <b>디버그</b> 탭이 나타나며, 각 영웅이
-          대상까지 이동하는 경로를 그려 줍니다.
         </span>
       </li>
     </ul>

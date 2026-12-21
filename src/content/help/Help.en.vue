@@ -25,6 +25,7 @@ import IconLink from '@/components/ui/IconLink.vue'
 import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
+import IconTiles from '@/components/ui/IconTiles.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -141,7 +142,8 @@ const SKILL = {
           </li>
           <li>
             <span>
-              Set up each grid like in the Arena.
+              Set up each grid like in the Arena. To change a grid's map, press
+              <span class="help-inline-btn round neutral"><IconTiles :size="12" /></span> under it.
               <span class="help-mouse">
                 To swap two grids, drag
                 <span class="help-inline-btn round"><IconSwap :size="10" /></span> onto the other
@@ -331,7 +333,10 @@ const SKILL = {
         <p class="help-lead">Change an arena's tiles, or draw a map of your own.</p>
         <ol class="help-steps">
           <li>
-            <span>In the Arena, go to the <b>Maps</b> tab and turn on <b>Edit Tiles</b>.</span>
+            <span
+              >In the Arena, open the <b>Maps</b> list under the <b>Arena</b> tab and turn on
+              <b>Edit Tiles</b>.</span
+            >
           </li>
           <li>
             <span>
@@ -724,10 +729,14 @@ const SKILL = {
       <div>
         <h3 class="help-col-h">Side panel tabs</h3>
         <div class="help-rows">
-          <span class="help-tab">Characters</span>
+          <span class="help-tab">Arena</span>
+          <p>Four lists: Heroes, Seasonal, Charms and Maps</p>
+          <span class="help-tab">Heroes</span>
           <p>All heroes, with filters for faction, class and mechanics</p>
           <span class="help-tab">Seasonal</span>
-          <p>This season's phantimals, artifacts and charms</p>
+          <p>This season's phantimals and artifacts</p>
+          <span class="help-tab">Charms</span>
+          <p>This season's charms and the Mythic charm types</p>
           <span class="help-tab">Maps</span>
           <p>Pick another arena, or draw your own</p>
           <span class="help-tab">Rosters</span>
@@ -825,13 +834,6 @@ const SKILL = {
         <span>
           <b>Clear</b> empties the grids but keeps the team you loaded, so <b>Save</b> still updates
           it.
-        </span>
-      </li>
-      <li>
-        <IconChevronRight :size="18" />
-        <span>
-          Add <kbd>?tab=debug</kbd> to the Arena's address for a hidden <b>Debug</b> tab, which
-          draws the path each hero takes to its target.
         </span>
       </li>
     </ul>
