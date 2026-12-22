@@ -40,6 +40,16 @@ const shots = [
   { id: 'b', name: 'b.png', cards: {} },
 ] as unknown as RosterImportShot[]
 
+// A pick in the level picker the card's pill opens, opening it unless a
+// pick before left it open.
+const pickOnPill = async (name: string): Promise<void> => {
+  if (!document.querySelector('.level-picker')) {
+    document.querySelector<HTMLButtonElement>('.upill.editable')!.click()
+    await nextTick()
+  }
+  document.querySelector<HTMLButtonElement>(`.level-choice[aria-label="${name}"]`)!.click()
+}
+
 describe('the roster review', () => {
   // A hero's cell is drawn from its first card, and an earlier screenshot that
   // finishes reading later puts its card first.
@@ -70,18 +80,77 @@ describe('the roster review', () => {
       doubtful: ['refinement'],
       asked: ['refinement'],
     }
-    const listed = async (press: string, refinement: number): Promise<boolean> => {
+    const listed = async (press: () => Promise<void>, refinement: number): Promise<boolean> => {
       const plan = ref(planOf([asking], true))
       mountInPage({ render: () => h(RosterImportReview, { plan: plan.value, shots }) })
-      document.querySelector<HTMLButtonElement>(press)!.click()
+      await press()
       plan.value = planOf([{ ...asking, refinement, state: 'sure', doubtful: [], edited: true }])
       await nextTick()
       const stays = document.querySelector('.group-head') !== null
       unmountAll()
       return stays
     }
-    expect(await listed('.useg:last-child', 1)).toBe(true)
-    expect(await listed('.cell .confirm-choice', 0)).toBe(false)
+    expect(await listed(() => pickOnPill('Refinement 1'), 1)).toBe(true)
+    expect(
+      await listed(
+        async () => document.querySelector<HTMLButtonElement>('.cell .confirm-choice')!.click(),
+        0,
+      ),
+    ).toBe(false)
+  })
+
+  it('asks heroes that ask the same level as one question, answered for all or opened one by one', async () => {
+    setActivePinia(createPinia())
+    const asking = (characterId: number, paragon: number): RosterImportPlan['entries'][number] => {
+      const cards = [
+        {
+          ...card('a', `r1c${characterId}`),
+          characterId,
+          paragon,
+          refinement: 0,
+          state: 'paragon' as const,
+          doubtful: ['paragon' as const],
+          asked: ['paragon' as const],
+        },
+      ]
+      return { characterId, cards, paragon, refinement: 0, issues: [], check: true }
+    }
+    const plan = ref<RosterImportPlan>({
+      ...planOf([]),
+      entries: [asking(5, -7), asking(6, -7), asking(7, -5)],
+    })
+    const answers: [number, string, number][] = []
+    mountInPage({
+      render: () =>
+        h(RosterImportReview, {
+          plan: plan.value,
+          shots,
+          onSetLevel: (cards: { key: string }[], field: string, level: number) =>
+            answers.push(
+              ...cards.map((c): [number, string, number] => [Number(c.key.at(-1)), field, level]),
+            ),
+        }),
+    })
+    const question = () => document.querySelector('.hero-group')
+    expect(question()!.querySelectorAll('.group-card')).toHaveLength(2)
+    expect(document.querySelectorAll('.cell')).toHaveLength(1)
+
+    question()!.querySelector<HTMLButtonElement>('.confirm-choice')!.click()
+    expect(answers).toEqual([
+      [5, 'paragon', -7],
+      [6, 'paragon', -7],
+    ])
+
+    question()!.querySelector<HTMLButtonElement>('.question-open')!.click()
+    await nextTick()
+    expect(question()).toBeNull()
+    expect(document.querySelectorAll('.cell')).toHaveLength(3)
+
+    // Heroes a later screenshot adds are asked together, the opened ones still singly.
+    plan.value = { ...plan.value, entries: [...plan.value.entries, asking(8, -7), asking(9, -7)] }
+    await nextTick()
+    expect(question()!.querySelectorAll('.group-card')).toHaveLength(2)
+    expect(document.querySelectorAll('.cell')).toHaveLength(3)
   })
 
   it('leaves a hero where it is read surely when the card the pill changed went with its screenshot', async () => {
@@ -93,12 +162,12 @@ describe('the roster review', () => {
     }
     const plan = ref(planOf([asking], true))
     mountInPage({ render: () => h(RosterImportReview, { plan: plan.value, shots }) })
-    const step = () => document.querySelector<HTMLButtonElement>('.useg:last-child')!.click()
+    const step = () => pickOnPill('Refinement 3')
 
-    step()
+    await step()
     plan.value = planOf([card('b', 'r1c1')])
     await nextTick()
-    step()
+    await step()
     plan.value = planOf([{ ...card('b', 'r1c1'), edited: true }])
     await nextTick()
     expect(document.querySelector('.group-head')).toBeNull()

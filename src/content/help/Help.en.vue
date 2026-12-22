@@ -430,6 +430,11 @@ const SKILL = {
           page on those grids, Map editor maps included.
         </li>
         <li>
+          <UpgradeIcon kind="paragon" before-level />0+ next to <b>Generate</b> sets the lowest
+          paragon a team may use. Heroes below it are left out of the set and stay in your roster as
+          they are.
+        </li>
+        <li>
           Under each map, <SlIcon name="games" class="inline-icon" /> is how many recorded games the
           team's comp has on all maps together.
         </li>
@@ -696,15 +701,8 @@ const SKILL = {
         <div class="help-rows">
           <UpgradePill :paragon="2" :refinement="1" />
           <p>
-            <span class="help-mouse"
-              >Click <UpgradeIcon kind="paragon" /> or <UpgradeIcon kind="refinement" /> to raise
-              it.</span
-            >
-            <span class="help-touch"
-              >Tap <UpgradeIcon kind="paragon" /> or <UpgradeIcon kind="refinement" /> to raise
-              it.</span
-            >
-            After 4 it goes back to 0.
+            <span class="help-mouse">Click a level to pick another.</span>
+            <span class="help-touch">Tap a level to pick another.</span>
           </p>
           <span inert
             ><UpgradeDock><UpgradeLayerChips :lit="ATTR_PARAGON" /></UpgradeDock

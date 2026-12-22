@@ -433,6 +433,10 @@ const SKILL = {
           에디터의 맵 포함)로 이 페이지를 엽니다.
         </li>
         <li>
+          <b>생성</b> 옆의 <UpgradeIcon kind="paragon" before-level />0+에서 팀에 쓸 최소 파라곤을
+          정합니다. 그보다 낮은 영웅은 세트에서 빠지지만 로스터에는 그대로 남습니다.
+        </li>
+        <li>
           각 맵 아래의 <SlIcon name="games" class="inline-icon" /> 숫자는 모든 맵에서 기록된 이 팀
           조합의 전투 수입니다.
         </li>
@@ -685,15 +689,8 @@ const SKILL = {
         <div class="help-rows">
           <UpgradePill :paragon="2" :refinement="1" />
           <p>
-            <span class="help-mouse"
-              ><UpgradeIcon kind="paragon" /> 또는 <UpgradeIcon kind="refinement" />을 클릭하면
-              올라갑니다.</span
-            >
-            <span class="help-touch"
-              ><UpgradeIcon kind="paragon" /> 또는 <UpgradeIcon kind="refinement" />을 누르면
-              올라갑니다.</span
-            >
-            4 다음에는 0으로 돌아갑니다.
+            <span class="help-mouse">레벨을 클릭하면 다른 레벨을 고를 수 있습니다.</span>
+            <span class="help-touch">레벨을 누르면 다른 레벨을 고를 수 있습니다.</span>
           </p>
           <span inert
             ><UpgradeDock><UpgradeLayerChips :lit="ATTR_PARAGON" /></UpgradeDock

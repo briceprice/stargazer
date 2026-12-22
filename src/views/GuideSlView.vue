@@ -23,10 +23,16 @@ import { useRoute, useRouter } from 'vue-router'
 import SlAbout from '@/components/guide/sl/SlAbout.vue'
 import SlBar, { type MapsChoice } from '@/components/guide/sl/SlBar.vue'
 import SlHead from '@/components/guide/sl/SlHead.vue'
-import SlResult, { type SlShown, type SlShownTeam } from '@/components/guide/sl/SlResult.vue'
+import SlResult, {
+  leftOutSentence,
+  type SlShown,
+  type SlShownTeam,
+} from '@/components/guide/sl/SlResult.vue'
 import RosterEditor from '@/components/RosterEditor.vue'
 import BottomSheet from '@/components/ui/BottomSheet.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import IconAlertSmall from '@/components/ui/IconAlertSmall.vue'
+import UpgradeIconText from '@/components/ui/UpgradeIconText.vue'
 import { useSlFile } from '@/components/guide/sl/useSlFile'
 import { useSlRoster } from '@/components/guide/sl/useSlRoster'
 import { useArmedConfirm } from '@/composables/useArmedConfirm'
@@ -44,6 +50,7 @@ import { layoutBoards, slBoards, type SlBoard } from '@/lib/pvp/generator/setTyp
 import type { SwapPreview } from '@/lib/pvp/generator/swapPreview'
 import { slTeamData } from '@/lib/pvp/generator/team'
 import type { SlPick } from '@/lib/pvp/generator/types'
+import { belowParagon, PVP_RULES, type LeaveOutRule } from '@/lib/pvp/leaveOut'
 import {
   DEFAULT_TEAM_MODE,
   DEFAULT_VARIANT,
@@ -62,6 +69,7 @@ import { useI18nStore } from '@/stores/i18n'
 import { useRosters } from '@/stores/rosters'
 import { useTeamLibrary } from '@/stores/teamLibrary'
 import { setupSlContentMeta } from '@/utils/contentMeta'
+import { textGap } from '@/utils/skillLabels'
 
 import '@/components/guide/sl/sl.css'
 import '@/styles/content.css'
@@ -184,15 +192,45 @@ const drawn = computed(
       shown.value.teams.map((team, index) => shownFormation(team, engineOn.value[index])),
     ),
 )
-// How many teams the last Generate could not make; 0 when it made them.
-const noSet = ref(0)
+// How many teams the last Generate could not make, the heroes its rules left
+// out, and whether a lower paragon would have brought in more; null when it
+// made them.
+const noSet = ref<{
+  teams: number
+  leftOut: SlShown['leftOut']
+  lowerHelps: boolean
+} | null>(null)
+// What the notice says: that no teams came out, then why and what would help.
+const noSetNotice = computed(() => {
+  const none = noSet.value
+  return (
+    none && {
+      title:
+        none.teams === 1
+          ? i18n.t('app.sl-no-team')
+          : i18n.t('app.sl-no-set', { count: none.teams }),
+      detail: [
+        leftOutSentence(i18n.t, none.leftOut),
+        none.lowerHelps ? i18n.t('app.sl-lower-paragon') : '',
+      ]
+        .filter(Boolean)
+        .join(textGap(i18n.currentLocale)),
+    }
+  )
+})
 // Said once each time the page opens: a Supreme League map has no recorded
 // teams yet.
 let newMapsTold = false
 const resultEl = useTemplateRef<HTMLElement>('result')
 
-const picksOf = (levels: Record<string, AttrRecord>): SlPick[] =>
-  slPicks(levels, (id) => gameData.getCharacterById(id)?.faction, locked.value.ids)
+// The lowest paragon a team may field, back to 0+ on each visit.
+const lowestParagon = ref(0)
+
+const picksOf = (
+  levels: Record<string, AttrRecord>,
+  rules: readonly LeaveOutRule[] = [...PVP_RULES, belowParagon(lowestParagon.value)],
+): SlPick[] =>
+  slPicks(levels, (id) => gameData.getCharacterById(id)?.faction, locked.value.ids, rules)
 
 const generate = async (): Promise<void> => {
   const file = slFile()
@@ -201,6 +239,13 @@ const generate = async (): Promise<void> => {
   await run(
     async () => {
       const picks = picksOf(levels.value)
+      // Counted against every hero the picks could hold, so a hero the game
+      // data does not know is never counted as left out.
+      const leftOut = {
+        count: picksOf(levels.value, []).length - picks.length,
+        paragon: lowestParagon.value,
+      }
+      const lowerHelps = picksOf(levels.value, PVP_RULES).length > picks.length
       const chosenFor = { mode: mode.value, variant: variant.value }
       const boards = boardsFor(file)
       const { set, refused } = await generateSet(picks, boards)
@@ -243,9 +288,10 @@ const generate = async (): Promise<void> => {
         chance: set.chance,
         odds: set.odds,
         teams,
+        leftOut,
         encode: (formations) => slTeamData(file, set, picks, boards, formations),
       }
-      noSet.value = set ? 0 : boards.length
+      noSet.value = set ? null : { teams: boards.length, leftOut, lowerHelps }
       if (
         set &&
         !newMapsTold &&
@@ -258,7 +304,7 @@ const generate = async (): Promise<void> => {
     },
     () => {
       shown.value = null
-      noSet.value = 0
+      noSet.value = null
     },
   )
   await nextTick()
@@ -356,9 +402,17 @@ const emptyTip = computed(() =>
         :open-armed
         @open="open"
       />
-      <p v-else-if="noSet" class="sl-line page-text" :class="{ 'sl-outdated': busy }">
-        {{ noSet === 1 ? i18n.t('app.sl-no-team') : i18n.t('app.sl-no-set', { count: noSet }) }}
-      </p>
+      <div v-else-if="noSetNotice" class="page-text" :class="{ 'sl-outdated': busy }">
+        <div class="sl-none" role="status">
+          <IconAlertSmall :size="20" class="sl-none-mark" aria-hidden="true" />
+          <div>
+            <p class="sl-none-title">{{ noSetNotice.title }}</p>
+            <p v-if="noSetNotice.detail" class="sl-none-detail">
+              <UpgradeIconText :text="noSetNotice.detail" />
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Phones only: on wider screens the roster sits on the page, so an empty
@@ -382,6 +436,7 @@ const emptyTip = computed(() =>
       <div v-scroll-chain class="sl-picker">
         <SlBar
           v-model:mode="mode"
+          v-model:lowest-paragon="lowestParagon"
           :maps
           @update:maps="pickMaps"
           :pages="offeredPages"
@@ -419,6 +474,36 @@ const emptyTip = computed(() =>
 
 .sl-result-slot:empty {
   display: none;
+}
+
+.sl-none {
+  display: flex;
+  gap: var(--spacing-md);
+  align-items: flex-start;
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-medium);
+  line-height: 1.5;
+}
+
+.sl-none-mark {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-warning);
+}
+
+.sl-none-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.sl-none-detail {
+  margin: var(--spacing-xs) 0 0;
+  font-size: 14px;
+  color: var(--color-text-secondary);
 }
 
 @media (min-width: 769px) {

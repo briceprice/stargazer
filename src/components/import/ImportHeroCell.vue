@@ -11,7 +11,8 @@ import ImportCell from '@/components/import/ImportCell.vue'
 import ImportCellState from '@/components/import/ImportCellState.vue'
 import UpgradePill from '@/components/ui/UpgradePill.vue'
 import { useUnitLabels } from '@/composables/useUnitLabels'
-import type { CellState, ReviewPart } from '@/lib/import/review'
+import type { UpgradeKind, UpgradeLevels } from '@/lib/characters/upgradeLevels'
+import { answeredKind, levelReading, type CellState, type ReviewPart } from '@/lib/import/review'
 import { useI18nStore } from '@/stores/i18n'
 
 const props = defineProps<{
@@ -35,18 +36,29 @@ const emit = defineEmits<{
   refinement: [level: number]
 }>()
 
+const setLevels = (next: UpgradeLevels): void => {
+  const kind = answeredKind(props, next)
+  if (kind === 'paragon') emit('paragon', next.paragon)
+  else if (kind === 'refinement') emit('refinement', next.refinement)
+}
+
 const i18n = useI18nStore()
 const { heroName, heroImage } = useUnitLabels()
 
 const reading = (part: ReviewPart): string => {
   if (part === 'hero') return heroName(props.characterId)
-  return part === 'paragon' ? `{paragon}${props.paragon}` : `{refinement}${props.refinement}`
+  return levelReading(part, props[part], i18n.t)
 }
 
 const confirm = (part: ReviewPart): void => {
   if (part === 'paragon') emit('paragon', props.paragon)
   else if (part === 'refinement') emit('refinement', props.refinement)
   else if (props.characterId !== null) emit('hero', props.characterId)
+}
+
+// The level the cell shows, picked in the pill's picker, confirms it when asked.
+const confirmHeld = (kind: UpgradeKind): void => {
+  if (props.doubtful.includes(kind)) confirm(kind)
 }
 </script>
 
@@ -62,8 +74,9 @@ const confirm = (part: ReviewPart): void => {
         :paragon
         :refinement
         editable
-        @paragon="emit('paragon', $event)"
-        @refinement="emit('refinement', $event)"
+        keep-on-leave
+        @levels="setLevels"
+        @held="confirmHeld"
       />
       <ImportCellState v-if="state === 'none' || state === 'duplicate'" :state />
       <ImportCellState v-else-if="edited && !doubtful.length" state="edited" />

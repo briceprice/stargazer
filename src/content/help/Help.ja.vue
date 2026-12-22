@@ -417,6 +417,12 @@ const SKILL = {
           を押すと、各盤面のマップを引き継いでPvP自動編成ツールが開きます。マップエディターで作ったマップも引き継がれます。
         </li>
         <li>
+          「<b>自動編成</b>」の隣の<UpgradeIcon
+            kind="paragon"
+            before-level
+          />0+では、チームに使う英雄の最低グランドを選べます。それ未満の英雄は編成セットに入りませんが、手持ちリストにはそのまま残ります。
+        </li>
+        <li>
           各マップの下にある<SlIcon name="games" class="inline-icon" />
           は、チームが属する編成で記録された対戦数を全マップで合計したものです。
         </li>
@@ -669,13 +675,8 @@ const SKILL = {
         <div class="help-rows">
           <UpgradePill :paragon="2" :refinement="1" />
           <p>
-            <span class="help-mouse"
-              ><UpgradeIcon kind="paragon" /> または
-              <UpgradeIcon kind="refinement" /> をクリックすると、レベルが上がります。</span
-            ><span class="help-touch"
-              ><UpgradeIcon kind="paragon" /> または
-              <UpgradeIcon kind="refinement" /> をタップすると、レベルが上がります。</span
-            >4の次は0に戻ります。
+            <span class="help-mouse">レベルをクリックすると、別のレベルを選べます。</span
+            ><span class="help-touch">レベルをタップすると、別のレベルを選べます。</span>
           </p>
           <span inert
             ><UpgradeDock><UpgradeLayerChips :lit="ATTR_PARAGON" /></UpgradeDock

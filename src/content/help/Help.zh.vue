@@ -368,6 +368,12 @@ const SKILL = {
           会在本页打开同样的棋盘（地图编辑里的地图也可以）。
         </li>
         <li>
+          <b>生成</b>旁边的<UpgradeIcon
+            kind="paragon"
+            before-level
+          />0+用来设置队伍可用的最低冠阶。低于它的英雄不会进入这套阵容，但会照原样留在你的英雄池里。
+        </li>
+        <li>
           每张地图下方的<SlIcon name="games" class="inline-icon" />
           是这个阵容在所有地图上有记录的对局总数。
         </li>
@@ -583,10 +589,7 @@ const SKILL = {
         <h3 class="help-col-h">英雄等级</h3>
         <div class="help-rows">
           <UpgradePill :paragon="2" :refinement="1" />
-          <p>
-            点 <UpgradeIcon kind="paragon" /> 或 <UpgradeIcon kind="refinement" /> 升一级，超过 4
-            级会回到 0。
-          </p>
+          <p>点等级即可另选。</p>
           <span inert
             ><UpgradeDock><UpgradeLayerChips :lit="ATTR_PARAGON" /></UpgradeDock
           ></span>
