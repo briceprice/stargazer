@@ -3,9 +3,10 @@
  * the game's limits on stars cross-check them. */
 
 import { weaponTop } from '@/lib/characters/upgradeLevels'
-import { atLevel, frameFamily, leadsNext, levelBetween } from './frames'
+import { atLevel, frameFamily, frameTrusted, leadsNext, levelBetween } from './frames'
 import type {
   CrestReading,
+  EdgeReading,
   FrameFamilyReading,
   HeroReading,
   RefinementReading,
@@ -53,6 +54,31 @@ export const withFamily = (
     paragon: { ...cell.paragon, sure: frame.sure && leadsNext(cell.paragon) },
     refinement: { ...cell.refinement, sure: frame.sure && cell.refinement.sure },
   }
+}
+
+// How far past halfway a top edge must be to settle a level. On P0 to P3 result cards,
+// shrunk and compressed copies of them included, the edge of a trusted frame names
+// another level than the card's by 0.12 at most.
+const EDGE_LEAD = 0.15
+
+/* A card's paragon as its frame match and its frame's top edge have it: of the P0 to
+ * P3 frames too close to call, a clear top edge settles which it is, and a clear edge
+ * against a clear match leaves the level in doubt. The whole-frame match never counts a
+ * crown against a frame without one, so P0, P2 and P3 can come out alike there and not
+ * at the edge. A P4 card's edge can name any of them, so where P4 is as close the edge
+ * settles nothing. */
+export const withTopEdge = (
+  cell: HeroReading,
+  edge: EdgeReading | null,
+  levels: readonly number[],
+): HeroReading => {
+  const { paragon } = cell
+  const close = (level: number): boolean =>
+    !leadsNext({ score: paragon.score, runnerUp: levels[level]! })
+  if (!edge || edge.lead < EDGE_LEAD || close(4) || !frameTrusted(paragon)) return cell
+  if (edge.level === paragon.level) return { ...cell, paragon: { ...paragon, sure: true } }
+  if (leadsNext(paragon)) return { ...cell, paragon: { ...paragon, sure: false } }
+  return close(edge.level) ? { ...cell, paragon: atLevel(levels, edge.level, true) } : cell
 }
 
 /* A card on a screen that has no other evidence of its family: at its tier when its
