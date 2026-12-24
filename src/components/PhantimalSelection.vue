@@ -15,6 +15,7 @@ import { Team } from '@/lib/types/team'
 import { useGameDataStore } from '@/stores/gameData'
 import { useGrids } from '@/stores/grids'
 import { useI18nStore } from '@/stores/i18n'
+import { clickOnKey } from '@/utils/keyboard'
 import { phantimalDisplayName } from '@/utils/nameFormatting'
 
 const { phantimals, isDraggable = false } = defineProps<{
@@ -25,7 +26,8 @@ const { phantimals, isDraggable = false } = defineProps<{
 const gameDataStore = useGameDataStore()
 const grids = useGrids()
 const i18n = useI18nStore()
-const { fillOrder, targetHexId, targetTile, clearTargetHex, characterStore } = useSelectionState()
+const { fillOrder, placeOrder, targetHexId, targetTile, clearTargetHex, characterStore } =
+  useSelectionState()
 const { startDrag, endDrag } = useDragDrop()
 
 const sorted = computed(() => [...phantimals].sort((a, b) => a.id - b.id))
@@ -44,12 +46,15 @@ const placedHexForTeam = (phantimal: PhantimalType, team: Team) => {
   return tile ? tile.hex.getId() : null
 }
 
+const isPlaced = (phantimal: PhantimalType): boolean =>
+  fillOrder.some((team) => placedHexForTeam(phantimal, team) !== null)
+
 // The side a click fills. Each side fields one phantimal, and both may field
 // the same one.
 const openTeam = (phantimal: PhantimalType): Team | null => {
   const id = toPhantimalId(phantimal.id)
   return (
-    fillOrder.find(
+    placeOrder.value.find(
       (team) =>
         characterStore.findTeamPhantimalHex(team) === null &&
         characterStore.phantimalCanJoinTeam(id, team),
@@ -100,7 +105,7 @@ const handlePhantimalClick = (phantimal: PhantimalType) => {
   }
   // Standing nowhere with no side open, it replaces the phantimal of the first
   // side it can join.
-  for (const team of fillOrder) {
+  for (const team of placeOrder.value) {
     if (characterStore.autoPlacePhantimal(id, team)) break
   }
 }
@@ -164,6 +169,10 @@ const {
           class="phantimal round-icon inspectable"
           :class="{ draggable: isDraggable, 'greyed-out': isDimmed(phantimal) }"
           :draggable="isDraggable"
+          role="button"
+          tabindex="0"
+          :aria-pressed="isPlaced(phantimal)"
+          @keydown="clickOnKey"
           @dragstart="handleDragStart($event, phantimal)"
           @dragend="handleDragEnd"
           @click="handlePhantimalClick(phantimal)"

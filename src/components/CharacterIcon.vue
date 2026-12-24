@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 
 import CharacterTooltip from './CharacterTooltip.vue'
+import PortraitImage from './PortraitImage.vue'
 import HoldRing from './ui/HoldRing.vue'
 import { useDragDrop } from '@/composables/useDragDrop'
 import { useHoverTooltip } from '@/composables/useHoverTooltip'
@@ -13,45 +14,55 @@ import type { CharacterType } from '@/lib/types/character'
 import type { TagPick } from '@/lib/types/skill'
 import { useGameDataStore } from '@/stores/gameData'
 import { useI18nStore } from '@/stores/i18n'
+import { clickOnKey } from '@/utils/keyboard'
 import { characterDisplayName } from '@/utils/nameFormatting'
 import { heroBackdrop } from '@/utils/tierBackdrop'
 
-const props = defineProps<{
-  character: CharacterType
-  isDraggable?: boolean
-  // Greyed out: placed on the board in the picker, not owned in the Rosters tab.
-  dimmed?: boolean
-  isSelected?: boolean
-  showSimpleTooltip?: boolean
-  // No hover detail card, where a click already acts or opens the hero's page
-  // (the Rosters tab, the Skills hero list).
-  hideTooltip?: boolean
-  // Right-click or hold opens the hero's skills, as on the board. Off where it
-  // would fight the host: the Skills hero list's icons are links, and the
-  // empty-tile popup closes when the pointer leaves it.
-  inspectable?: boolean
-  // Tag chips the skills open on (a host's tag filter, the Mechanics guide's
-  // picks). Unset opens the full page.
-  inspectChips?: readonly TagPick[]
-  showEnergy?: boolean
-  // The Rosters tab while selecting: an empty tick circle, filled and with the
-  // ring in the selection colour once the hero is ticked.
-  tickable?: boolean
-  ticked?: boolean
-  // A mouse resting on the icon shows the hero's outfit.
-  showOutfit?: boolean
-  // Greyed and never picked: hovering, a click or a tap shows this line under
-  // the hero's name instead.
-  lockedNote?: string
-  // The name that describes the portrait, and stands in for a missing one, in
-  // place of the site-language name, and the language it is written in: a link
-  // holding only the portrait is read out and indexed by it.
-  alt?: string
-  altLang?: string
-  // Takes the place of the hero's own rarity fill, in the icon and in the
-  // picture a drag of it carries.
-  backdrop?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    character: CharacterType
+    // Sits in a link, which takes the focus and the keys. Anywhere else the icon
+    // is the button.
+    inLink?: boolean
+    // For an icon whose click puts the hero somewhere and takes it off again:
+    // whether it is there.
+    pressed?: boolean
+    isDraggable?: boolean
+    // Greyed out: placed on the board in the picker, not owned in the Rosters tab.
+    dimmed?: boolean
+    isSelected?: boolean
+    showSimpleTooltip?: boolean
+    // No hover detail card, where a click already acts or opens the hero's page
+    // (the Rosters tab, the Skills hero list).
+    hideTooltip?: boolean
+    // Right-click or hold opens the hero's skills, as on the board. Off where it
+    // would fight the host: the Skills hero list's icons are links, and the
+    // empty-tile popup closes when the pointer leaves it.
+    inspectable?: boolean
+    // Tag chips the skills open on (a host's tag filter, the Mechanics guide's
+    // picks). Unset opens the full page.
+    inspectChips?: readonly TagPick[]
+    showEnergy?: boolean
+    // The Rosters tab while selecting: an empty tick circle, filled and with the
+    // ring in the selection colour once the hero is ticked.
+    tickable?: boolean
+    ticked?: boolean
+    // A mouse resting on the icon shows the hero's outfit.
+    showOutfit?: boolean
+    // Greyed and never picked: hovering, a click or a tap shows this line under
+    // the hero's name instead.
+    lockedNote?: string
+    // The name that describes the portrait, and stands in for a missing one, in
+    // place of the site-language name, and the language it is written in: a link
+    // holding only the portrait is read out and indexed by it.
+    alt?: string
+    altLang?: string
+    // Takes the place of the hero's own rarity fill, in the icon and in the
+    // picture a drag of it carries.
+    backdrop?: string
+  }>(),
+  { pressed: undefined },
+)
 
 const emit = defineEmits<{
   characterClick: [character: CharacterType, event: MouseEvent]
@@ -88,11 +99,7 @@ const handleMouseLeave = () => {
   closeNote()
 }
 
-// A hero can join the hero list before its portrait ships, and a portrait can
-// fail to load; the tile shows the name instead of describing the portrait by it.
 const portraitUrl = computed(() => gameDataStore.getCharacterImage(props.character.name))
-const portraitFailed = ref(false)
-watch(portraitUrl, () => (portraitFailed.value = false))
 const displayName = computed(() => characterDisplayName(i18n.t, props.character))
 
 // The outfit takes the portrait's place only while hovered, so each one
@@ -109,7 +116,6 @@ const showingOutfit = computed(() => hovered.value && !!outfitUrl.value && !outf
 const onPointerEnter = (event: PointerEvent) => (hovered.value = event.pointerType === 'mouse')
 const onImageError = () => {
   if (showingOutfit.value) outfitFailed.value = true
-  else portraitFailed.value = true
 }
 
 const energyIcon = computed(() => gameDataStore.getIcon('initial-energy'))
@@ -166,6 +172,11 @@ const handleDragEnd = (event: DragEvent) => {
         }"
         :style="{ background: backdrop ?? heroBackdrop(character.level) }"
         :draggable="isDraggable"
+        :role="inLink ? undefined : 'button'"
+        :tabindex="inLink ? undefined : 0"
+        :aria-pressed="inLink ? undefined : pressed"
+        :aria-disabled="lockedNote ? true : undefined"
+        @keydown="inLink || clickOnKey($event)"
         @dragstart="handleDragStart"
         @dragend="handleDragEnd"
         @click="handleClick"
@@ -178,18 +189,16 @@ const handleDragEnd = (event: DragEvent) => {
       >
         <!-- The image drags only where the tile does: elsewhere a native image
              drag would start inside the hold's move tolerance and abandon it. -->
-        <img
-          v-if="portraitUrl && !portraitFailed"
+        <PortraitImage
           :src="showingOutfit ? outfitUrl : portraitUrl"
+          :name="alt ?? displayName"
           loading="lazy"
           decoding="async"
-          :alt="alt ?? displayName"
           :lang="altLang"
           class="portrait"
           :draggable="isDraggable"
           @error="onImageError"
         />
-        <span v-else class="portrait-name" :lang="altLang">{{ alt ?? displayName }}</span>
       </div>
       <HoldRing v-if="pressing" />
       <span v-if="tickable" class="tick" :class="{ on: ticked }" aria-hidden="true">
@@ -210,7 +219,7 @@ const handleDragEnd = (event: DragEvent) => {
     </div>
 
     <div v-if="showEnergy" class="character-energy" :class="{ dimmed }">
-      <img :src="energyIcon" alt="Energy" class="energy-icon" />
+      <img :src="energyIcon" :alt="i18n.t('game.energy')" class="energy-icon" />
       <span class="energy-value">{{ totalEnergy(character) }}</span>
     </div>
 
@@ -262,28 +271,20 @@ const handleDragEnd = (event: DragEvent) => {
 }
 
 .portrait {
-  width: calc(var(--hero-icon-size) + 10px);
-  height: calc(var(--hero-icon-size) + 10px);
-  object-fit: cover;
   z-index: 1;
 }
 
-.portrait-name {
+img.portrait {
+  width: calc(var(--hero-icon-size) + 10px);
+  height: calc(var(--hero-icon-size) + 10px);
+  object-fit: cover;
+}
+
+span.portrait {
   position: relative;
-  z-index: 1;
   max-width: 100%;
-  box-sizing: border-box;
   padding: 6px;
   font-size: 0.8rem;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-  color: #333;
-  text-shadow:
-    -1px -1px 0 #fff,
-    1px -1px 0 #fff,
-    -1px 1px 0 #fff,
-    1px 1px 0 #fff,
-    0 0 3px #fff;
 }
 
 .character-display {
@@ -421,7 +422,7 @@ const handleDragEnd = (event: DragEvent) => {
     height: 20px;
   }
 
-  .portrait {
+  img.portrait {
     width: 55px;
     height: 55px;
   }

@@ -6,6 +6,7 @@ import type { FormationReading, UnitReading } from '@/lib/import/screens/formati
 import {
   assignUnits,
   heroesFromUnits,
+  heroesPickedAway,
   identifyMap,
   missingUnits,
   portraitOptions,
@@ -101,6 +102,17 @@ describe('assignUnits', () => {
       { unitId: PHRAESTO, state: 'sure' },
       { unitId: SHADOW, state: 'sure' },
     ])
+    // Picking Phraesto by hand left his shadow to review.
+    expect(assignUnits(pair, [PHRAESTO], { 0: PHRAESTO }, () => true)[1]).toEqual({
+      unitId: SHADOW,
+      state: 'sure',
+    })
+    // A pick the reading gives no likeness takes nothing from a sure shadow.
+    const unlike = [unit(13, { 7: 0.5 }), unit(12, { [SHADOW]: 0.9, [PHRAESTO]: 0.3 })]
+    expect(assignUnits(unlike, [PHRAESTO], { 0: PHRAESTO }, () => true)[1]).toEqual({
+      unitId: SHADOW,
+      state: 'sure',
+    })
     // The shadow's portrait looks more like Phraesto, so the swap loses only 0.04.
     const unclear = [
       unit(13, { [PHRAESTO]: 0.95, [SHADOW]: 0.9 }),
@@ -144,6 +156,11 @@ describe('assignUnits', () => {
     ]
     const assigned = assignUnits(units, [11], { 0: null, 3: 11 }, () => true)
     expect(assigned.map((a) => a.unitId)).toEqual([null, WEDGE, WEDGE_POWER, 11])
+    // A pick of a hero the lineup lost leaves the portrait to its own reading.
+    expect(assignUnits(units, [11], { 0: 12 }, () => true)[0]).toEqual({
+      unitId: 11,
+      state: 'sure',
+    })
   })
 
   it('takes a portrait of a phantimal the heroes do not qualify for as none of their units', () => {
@@ -163,6 +180,8 @@ describe('assignUnits', () => {
 })
 
 describe('missingUnits', () => {
+  const anyTile = () => true
+
   it('places the family of the phantimal the portraits field and offers no other phantimal', () => {
     const other = toPhantimalId(1)
     const options = [11, WEDGE, WEDGE_POWER, other]
@@ -174,6 +193,7 @@ describe('missingUnits', () => {
       ],
       options,
       {},
+      anyTile,
     )
     expect(shown.options).not.toContain(other)
     expect(shown.order).toEqual([WEDGE_POWER])
@@ -186,6 +206,7 @@ describe('missingUnits', () => {
       ],
       options,
       {},
+      anyTile,
     )
     expect(companion.order).toEqual([WEDGE])
   })
@@ -193,7 +214,7 @@ describe('missingUnits', () => {
   it("places the lineup's phantimal for a shot short of heroes, and none for one showing every hero", () => {
     const options = [11, 12, WEDGE, WEDGE_POWER]
     // The panel cannot draw a hero the account lacks, and drops its phantimal with it.
-    const short = missingUnits([11, 12], [{ unitId: 11, hexId: 1 }], options, {})
+    const short = missingUnits([11, 12], [{ unitId: 11, hexId: 1 }], options, {}, anyTile)
     expect(short.order).toEqual([12, WEDGE, WEDGE_POWER])
     const whole = missingUnits(
       [11, 12],
@@ -203,6 +224,7 @@ describe('missingUnits', () => {
       ],
       options,
       {},
+      anyTile,
     )
     expect(whole.order).toEqual([])
   })
@@ -233,14 +255,26 @@ describe('portraitOptions', () => {
 })
 
 describe('heroesFromUnits', () => {
-  it("takes each portrait's best hero once, leaving a taken hero's companion to it", () => {
+  it("takes each hero's portrait once, leaving a companion's and a phantimal's to it", () => {
     const units = [
       unit(1, { 5: 0.9 }),
       unit(2, { 5: 0.7, 6: 0.65 }),
       unit(3, { [ELIJAH_LAILAH]: 0.9 }),
       unit(4, { [ELIJAH_LAILAH]: 0.8, 7: 0.75 }),
+      // It resembles a hero too, who must not fill a place that is free.
+      unit(5, { [WEDGE]: 0.9, 8: 0.7 }),
     ]
-    expect(heroesFromUnits(units)).toEqual([5, ELIJAH_LAILAH, 6])
+    expect(heroesFromUnits(units, {})).toEqual([5, ELIJAH_LAILAH, 6])
+  })
+})
+
+describe('heroesPickedAway', () => {
+  // Taking a hero off a portrait dropped them from its menu, with no way back.
+  it("names the hero a portrait's pick takes out of the lineup, and none for another's", () => {
+    const units = [unit(1, { 5: 0.9 }), unit(2, { 6: 0.8 })]
+    expect(heroesPickedAway(units, { 0: null }, 0)).toEqual([5])
+    expect(heroesPickedAway(units, { 0: 7 }, 0)).toEqual([5])
+    expect(heroesPickedAway(units, { 0: null }, 1)).toEqual([])
   })
 })
 

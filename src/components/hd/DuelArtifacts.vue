@@ -19,6 +19,7 @@ import { useGridHoverTooltip } from '@/composables/useGridHoverTooltip'
 import { useInfoTip } from '@/composables/useInfoTip'
 import { useInspect } from '@/composables/useInspect'
 import { useLongPress } from '@/composables/useLongPress'
+import { useUnitLabels } from '@/composables/useUnitLabels'
 import type { DuelArtifactSlot } from '@/lib/hd/board'
 import type { Point } from '@/lib/layout'
 import type { HonorDuelItem } from '@/lib/types/honorDuel'
@@ -28,6 +29,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import { artifactSlot } from '@/stores/grids'
 import { useI18nStore } from '@/stores/i18n'
 import { duelArtifactById, duelItemImage, duelItemName } from '@/utils/duelCatalog'
+import { clickOnKey } from '@/utils/keyboard'
 import { gameLabel } from '@/utils/skillLabels'
 
 import '@/styles/grid-artifact.css'
@@ -41,7 +43,8 @@ const props = defineProps<{
 const ctx = useGridContext()
 const gameData = useGameDataStore()
 const i18n = useI18nStore()
-const places = useArtifactPlaces(ctx)
+const { gridPixelSize, sides: places } = useArtifactPlaces(ctx)
+const { placeLabel } = useUnitLabels()
 
 interface Held {
   slot: DuelArtifactSlot
@@ -60,24 +63,11 @@ const heldOf = (team: Team): Held | null => {
 }
 
 const sides = computed(() =>
-  [
-    { team: Team.ALLY, place: places.ally, front: places.allyInFront.value, visible: true },
-    {
-      team: Team.ENEMY,
-      place: places.enemy,
-      front: places.enemyInFront.value,
-      visible: places.enemyVisible.value,
-    },
-  ]
-    .filter((side) => side.visible)
-    .map(({ team, place, front }) => ({
-      team,
-      front,
-      points: place.points.value,
-      style: place.style.value,
-      held: heldOf(team),
-      bonus: duelFactionBonus(ctx, team),
-    })),
+  places.value.map((side) => ({
+    ...side,
+    held: heldOf(side.team),
+    bonus: duelFactionBonus(ctx, side.team),
+  })),
 )
 
 const {
@@ -131,8 +121,8 @@ const bonusRows = computed(() =>
     <svg
       v-if="!readonly"
       class="artifact-cell-layer"
-      :width="places.gridPixelSize.value"
-      :height="places.gridPixelSize.value"
+      :width="gridPixelSize"
+      :height="gridPixelSize"
     >
       <polygon
         v-for="side in sides"
@@ -140,7 +130,13 @@ const bonusRows = computed(() =>
         class="artifact-cell"
         :class="{ clickable: !side.held }"
         :points="side.points"
-        @click="!side.held && openPicker($event, side.team)"
+        role="button"
+        tabindex="0"
+        :aria-label="
+          placeLabel({ name: side.held?.label ?? i18n.t('app.pick-artifact'), team: side.team })
+        "
+        @keydown="clickOnKey"
+        @click="openPicker($event, side.team)"
       />
     </svg>
 
@@ -158,6 +154,7 @@ const bonusRows = computed(() =>
         v-if="side.held"
         class="duel-artifact inspectable"
         :class="{ readonly }"
+        :aria-hidden="!readonly || undefined"
         @click="openPicker($event, side.team)"
         @mouseenter="showHover && show($event, side.held)"
         @mouseleave="hideCard"
@@ -165,7 +162,11 @@ const bonusRows = computed(() =>
         @contextmenu="onContextMenu($event, side.team)"
       >
         <div class="artifact-circle">
-          <img v-if="side.held.image" :src="side.held.image" :alt="side.held.label" />
+          <img
+            v-if="side.held.image"
+            :src="side.held.image"
+            :alt="placeLabel({ name: side.held.label, team: side.team })"
+          />
         </div>
         <span class="level-marks">
           <i v-for="level in side.held.slot.level" :key="level" />

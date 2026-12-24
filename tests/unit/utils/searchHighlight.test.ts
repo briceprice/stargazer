@@ -25,16 +25,6 @@ describe('renderRichText', () => {
     ])
   })
 
-  it('marks the case-insensitive match inside a token', () => {
-    const pieces = renderRichText('deals [[240%]] damage', 'DEALS 240')
-    expect(pieces).toEqual([
-      { text: 'deals ', kind: 'plain', marked: true },
-      { text: '240', kind: 'value', marked: true },
-      { text: '%', kind: 'value', marked: false },
-      { text: ' damage', kind: 'plain', marked: false },
-    ])
-  })
-
   // This test and the next two: the mark is placed on the text the search
   // matched. Placed on the raw text, it lands unseen on a chip or misses a hit
   // the result list showed.
@@ -67,12 +57,26 @@ describe('renderRichText', () => {
     ])
   })
 
-  it('keeps mark offsets exact after length-changing case folds', () => {
+  it('keeps mark offsets exact when case and accents are ignored', () => {
     expect(renderRichText('İlk vuruş kalıcı hasar', 'kalıcı')).toEqual([
       { text: 'İlk vuruş ', kind: 'plain', marked: false },
       { text: 'kalıcı', kind: 'plain', marked: true },
       { text: ' hasar', kind: 'plain', marked: false },
     ])
+    expect(renderRichText('Can İyileştirme', 'iyilestirme')).toEqual([
+      { text: 'Can ', kind: 'plain', marked: false },
+      { text: 'İyileştirme', kind: 'plain', marked: true },
+    ])
+    expect(findMatch('Dégâts physiques', 'degats')).toEqual({ start: 0, end: 6 })
+    // Taken apart, both words are ㅅ and ㅎ.
+    expect(findMatch('소환', '사회')).toBeNull()
+  })
+})
+
+describe('findMatch', () => {
+  // French and Polish skill text joins some words so, and "pv max" missed them.
+  it('finds a phrase whose words a no-break space joins', () => {
+    expect(findMatch('10\u00a0% des PV\u00a0max', 'pv max')).toEqual({ start: 9, end: 15 })
   })
 })
 

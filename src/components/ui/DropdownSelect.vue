@@ -35,7 +35,7 @@ import IconMinus from './IconMinus.vue'
 import IconPlus from './IconPlus.vue'
 import IconTrashSmall from './IconTrashSmall.vue'
 import { useArmedConfirm } from '@/composables/useArmedConfirm'
-import { opensElsewhere, useDropdown } from '@/composables/useDropdown'
+import { useDropdown } from '@/composables/useDropdown'
 import { useFloatingPanel } from '@/composables/useFloatingPanel'
 import { tabbable, useFloatingTabOrder } from '@/composables/useFloatingTabOrder'
 import { useInlineRename } from '@/composables/useInlineRename'
@@ -44,6 +44,7 @@ import { useThemeRegion } from '@/composables/useThemeRegion'
 import { MAX_NAME_LENGTH } from '@/lib/names'
 import { useI18nStore } from '@/stores/i18n'
 import { isComposing } from '@/utils/keyboard'
+import { opensElsewhere } from '@/utils/linkClicks'
 
 export interface DropdownItem {
   key: string
@@ -213,15 +214,12 @@ const { tabIntoPanel, tabOutOfPanel } = useFloatingTabOrder(
 )
 
 // Only a floating list needs these: in place it is inside the root, where
-// leaving it for the trigger would start the close timer. A click in a
-// floating list stops there, since the surface around the dropdown would take
-// it for an outside click and close.
+// leaving it for the trigger would start the close timer.
 const listEvents = floating
   ? {
       mouseenter: enterList,
       mouseleave: leaveList,
       keydown: (e: KeyboardEvent) => e.key === 'Tab' && tabOutOfPanel(e),
-      click: (e: MouseEvent) => e.stopPropagation(),
     }
   : {}
 
@@ -240,6 +238,9 @@ const deleteItem = (item: DropdownItem, e: MouseEvent): void => {
 
 const runAction = (): void => {
   hide()
+  // What the action opens gives the focus back to what holds it here, and the
+  // row is about to go.
+  focusTrigger()
   emit('action')
 }
 

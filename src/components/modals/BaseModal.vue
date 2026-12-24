@@ -10,6 +10,7 @@ import { useScrollLock } from '@/composables/useScrollLock'
 import { skillPath } from '@/lib/skillPath'
 import type { SkillLocale } from '@/lib/types/i18n'
 import { useI18nStore } from '@/stores/i18n'
+import { opensElsewhere } from '@/utils/linkClicks'
 
 import '@/styles/modal.css'
 import '@/styles/content.css'
@@ -31,6 +32,8 @@ interface Props {
   // but a link to the page already open changes no route. Modifier clicks open
   // a new tab, so the popup stays.
   closeOnLink?: boolean
+  // Sized for a short form instead of a page of reading.
+  narrow?: boolean
 }
 
 const {
@@ -39,6 +42,7 @@ const {
   localeOverride,
   topAnchor = false,
   closeOnLink = false,
+  narrow = false,
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -54,13 +58,16 @@ const linkHref = computed(
 )
 
 const isOpen = toRef(() => show)
-useOverlay({ elementRef: modalRef, onClose: () => emit('close'), isOpen })
+useOverlay({ elementRef: modalRef, onClose: () => emit('close'), isOpen, modal: true })
 const { trapTab } = useFocusTrap(modalRef, isOpen)
 // Lock the page behind so it can't scroll while the modal is open.
 useScrollLock(isOpen)
+const closeUnlessElsewhere = (event: MouseEvent): void => {
+  if (!opensElsewhere(event)) emit('close')
+}
 const onContentClick = (event: MouseEvent): void => {
-  if (!closeOnLink || event.metaKey || event.ctrlKey || event.shiftKey) return
-  if (event.target instanceof Element && event.target.closest('a')) emit('close')
+  if (!closeOnLink) return
+  if (event.target instanceof Element && event.target.closest('a')) closeUnlessElsewhere(event)
 }
 
 // A long press or right-click opens a modal with no click to close a dropdown
@@ -71,29 +78,37 @@ watch(isOpen, (open) => open && closeDropdowns(), { immediate: true })
 <template>
   <Teleport to="body">
     <Transition name="modal" appear>
-      <div v-if="show" class="overlay is-modal" :class="{ 'is-top-anchored': topAnchor }">
+      <!-- A press beside the window can leave it open, having closed something on
+           top of it, and must not take the focus out of it. -->
+      <div
+        v-if="show"
+        class="overlay is-modal"
+        :class="{ 'is-top-anchored': topAnchor }"
+        @mousedown.self.prevent
+      >
         <div
           ref="modalRef"
           class="container"
+          :class="{ narrow }"
           role="dialog"
           aria-modal="true"
           :aria-label="label"
           tabindex="-1"
           @keydown="trapTab"
-          @click.stop="onContentClick"
+          @click="onContentClick"
         >
           <div class="buttons">
             <slot name="header-buttons" />
-            <a
-              v-if="linkParam"
-              :href="linkHref"
+            <RouterLink
+              v-if="linkHref"
+              :to="linkHref"
               class="button"
               :aria-label="i18n.t('app.link')"
               :title="i18n.t('app.link')"
-              @click="emit('close')"
+              @click="closeUnlessElsewhere"
             >
               <IconLink :size="16" />
-            </a>
+            </RouterLink>
             <button class="button" :aria-label="i18n.t('app.close')" @click="emit('close')">
               <IconClose />
             </button>

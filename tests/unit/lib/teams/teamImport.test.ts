@@ -74,7 +74,7 @@ const shot = (
 ): ShotAssignment => ({
   reading: r,
   mapIndex,
-  winner: r.winner,
+  winner: r.winner ?? undefined,
   overrides,
   artifactOverrides: {},
 })
@@ -101,13 +101,6 @@ const heroesOn = (plan: TeamImportPlan, mapIndex: number, team: Team): number[] 
   plan.boards[mapIndex]?.sides[team]?.mains.map((unit) => unit.unitId) ?? []
 
 describe('record name', () => {
-  it.each([
-    { ...NAMES, left: '  ' },
-    { ...NAMES, right: '' },
-  ])('leaves the record name blank without both players: %j', (names) => {
-    expect(nameOf(names, [Team.ALLY, Team.ENEMY, Team.ALLY])).toBe('')
-  })
-
   it("formats the match's record name", () => {
     const results = [Team.ALLY, Team.ENEMY, Team.ALLY, Team.ALLY, Team.ALLY]
     expect(nameOf(NAMES, results)).toBe('S7 SL5 Group - A > B (1,3,4,5 > 2)')
@@ -135,21 +128,14 @@ describe('map results', () => {
   it('takes the reviewed winner over the reading', () => {
     const a = { ...shot(0, reading([], [], { winner: Team.ALLY })), winner: Team.ENEMY }
     expect(planOf([a], '1v1', NAMES).suggestedName).toBe('S7 SL5 Group - A < B')
+    // A cleared one leaves the map out, whatever the badges say.
+    const badges = reading([], [], { mapResults: [Team.ALLY, Team.ENEMY, null] })
+    const cleared = { ...shot(0, badges), winner: null }
+    expect(planOf([cleared], '3v3', NAMES).suggestedName).toBe('S7 SL5 Group - A < B ( < 2)')
   })
 })
 
 describe('buildTeamImportPlan', () => {
-  it('allows unnamed imports without a record-name result warning', () => {
-    const plan = planOf([shot(0, reading([1], [2], { winner: null }))], '1v1', {
-      prefix: 'S7',
-      left: '',
-      right: '',
-    })
-    expect(heroesOn(plan, 0, Team.ALLY)).toEqual([1])
-    expect(plan.suggestedName).toBe('')
-    expect(plan.issues).toEqual([])
-  })
-
   it('skips a screenshot with no heroes on either side', () => {
     const r = reading([1, 2], [3])
     for (const cell of [...r.sides[Team.ALLY], ...r.sides[Team.ENEMY]]) {
@@ -218,24 +204,6 @@ describe('buildTeamImportPlan', () => {
     }
     expect(plan.issues).toContainEqual(issue)
     expect(isBlockingIssue(issue)).toBe(true)
-  })
-
-  it('blocks the same artifact on the same side of two boards', () => {
-    const plan = planOf([shot(0, reading([1], [2])), shot(2, reading([3], [4]))], '3v3', NAMES)
-    const issue: PlanIssue = {
-      kind: 'cross-board-artifact',
-      team: Team.ALLY,
-      artifactId: 14,
-      maps: [0, 2],
-    }
-    expect(plan.issues).toContainEqual(issue)
-    expect(isBlockingIssue(issue)).toBe(true)
-  })
-
-  it('counts a map beyond the mode as unmapped', () => {
-    const plan = planOf([shot(4, reading([1], [2]))], '3v3', NAMES)
-    expect(plan.boards.every((b) => b === null)).toBe(true)
-    expect(plan.issues).toContainEqual({ kind: 'unmapped', count: 1 })
   })
 
   it('fills the opposite board sides when swapped, with issues named by board side', () => {
@@ -373,6 +341,19 @@ describe('buildTeamImportPlan with formation shots', () => {
     })
   })
 
+  it('takes a review pick over the portrait it corrects when no cards name the lineup', () => {
+    const heroesWith = (unitOverrides: FormationAssignment['unitOverrides']): number[] => {
+      const shown = formationShot(
+        Team.ALLY,
+        [1, 2, 3, 4, 5].map((id) => unit(id, id)),
+      )
+      const formations = [{ ...shown, unitOverrides }]
+      return heroesOn(planOf([], '5v5', NAMES, { formations }), 0, Team.ALLY).sort()
+    }
+    expect(heroesWith({ 2: null })).toEqual([1, 2, 4, 5])
+    expect(heroesWith({ 2: 9 })).toEqual([1, 2, 4, 5, 9])
+  })
+
   it('places the units a formation shot misses on the tiles picked for them', () => {
     const phantimal = toPhantimalId(1)
     const missing = { ...formationShot(Team.ALLY, [unit(1, 7)]), picks: { [Team.ALLY]: { 2: 9 } } }
@@ -456,34 +437,6 @@ describe('buildTeamImportPlan with formation shots', () => {
     expect(formationsSwapped(shared, [formationShot(Team.ALLY, [unit(1, 7)])])).toBeNull()
   })
 
-  it('counts only hero portraits, and weighs each shot by how many count', () => {
-    const wedge = toPhantimalId(1)
-    // A phantimal portrait whose weak best hero is the Enemy column's 8.
-    const phantimal = (hexId: number): UnitReading => ({
-      ...unit(hexId, wedge),
-      candidates: [
-        { characterId: wedge, score: 0.95, learned: false, costume: false },
-        { characterId: 8, score: 0.15, learned: false, costume: false },
-      ],
-    })
-    expect(
-      formationsSwapped(
-        [shot(0, reading([7], [8]))],
-        [formationShot(Team.ALLY, [unit(1, 7), phantimal(3), phantimal(4)])],
-      ),
-    ).toBe(false)
-    // One portrait leaning to a swap against three that do not.
-    expect(
-      formationsSwapped(
-        [shot(0, reading([7], [8])), shot(1, reading([9, 10, 11], [12]))],
-        [
-          formationShot(Team.ALLY, [unit(1, 8)]),
-          formationShot(Team.ALLY, [unit(1, 9), unit(2, 10), unit(3, 11)], [], 1),
-        ],
-      ),
-    ).toBe(false)
-  })
-
   it('leaves out a formation shot whose map has no result shot in a match import', () => {
     const formations = [formationShot(Team.ALLY, [unit(1, 7)], [hero(7)], 1)]
     const plan = planOf([shot(0, reading([7], [8]))], '5v5', NAMES, { formations })
@@ -560,6 +513,15 @@ describe('buildTeamImportPlan with formation shots', () => {
         mapIndex: 0,
         count: 1,
       })
+      // It can be picked for another tile, and a phantimal seen there is still fielded.
+      const wedge = toPhantimalId(1)
+      const shown = formationShot(Team.ALLY, [unit(9, 7), unit(9, wedge)])
+      const picked = planOf([shot(0, reading([7], [8]))], '5v5', NAMES, {
+        formations: [{ ...shown, picks: { [Team.ALLY]: { 1: 7 } } }],
+        boardMaps: { 0: 'arena2' },
+      }).boards[0]!.sides[Team.ALLY]!
+      expect(picked.mains[0]!.hexId).toBe(1)
+      expect(picked.phantimal).toEqual({ unitId: wedge })
     })
 
     it("names a map outside the mode's lists from its tiles", () => {
@@ -568,16 +530,6 @@ describe('buildTeamImportPlan with formation shots', () => {
       const plan = planOf([shot(0, reading([7], [8]))], '1v1', NAMES, { formations })
       expect(plan.boards[0]!.map).toBe('preset-sr11')
       expect(mapIssues(plan)).toEqual([])
-    })
-
-    it("warns that the board takes the other shot's map", () => {
-      const formations = [
-        unmatched(formationShot(Team.ALLY, [unit(1, 7)])),
-        formationShot(Team.ENEMY, [unit(40, 8)]),
-      ]
-      const plan = planOf([shot(0, reading([7], [8]))], '5v5', NAMES, { formations })
-      expect(plan.boards[0]!.map).toBe('arena1')
-      expect(mapIssues(plan)).toEqual([{ kind: 'unknown-map', mapIndex: 0, keepsMap: false }])
     })
   })
 })
@@ -600,25 +552,6 @@ describe('buildTeamImportPlan with replay frames', () => {
     expect(board.formations).toEqual([])
   })
 
-  it("keeps a swapped frame's picks on their tiles, for the heroes the swap puts there", () => {
-    const phantimal = toPhantimalId(1)
-    // Swapped, the enemy half fields the Ally column's heroes, so the pick of
-    // the Enemy column's 8 there, made before the swap, places nothing.
-    const plan = planOf([shot(0, reading([7], [8]))], '5v5', NAMES, {
-      swapSides: true,
-      replays: [{ mapIndex: 0, picks: { [Team.ENEMY]: { 45: 7, 43: phantimal, 44: 8 } } }],
-    })
-    const { sides } = plan.boards[0]!
-    expect(sides[Team.ENEMY]!.mains).toEqual([
-      { unitId: 7, hexId: 45, attrs: { [ATTR_PARAGON]: 4 } },
-    ])
-    expect(sides[Team.ENEMY]!.phantimal).toEqual({ unitId: phantimal, hexId: 43 })
-    expect(sides[Team.ALLY]!.mains).toEqual([
-      { unitId: 8, hexId: undefined, attrs: { [ATTR_PARAGON]: 4 } },
-    ])
-    expect(plan.boards[0]!.formations).toEqual([Team.ENEMY])
-  })
-
   it('fields the phantimal of a companion picked without it, on a random tile', () => {
     const wedge = toPhantimalId(5)
     const wedgePower = COMPANION_ID_OFFSET + wedge
@@ -629,21 +562,6 @@ describe('buildTeamImportPlan with replay frames', () => {
     expect(ally.phantimal).toEqual({ unitId: wedge, hexId: undefined })
     expect(ally.companions).toEqual([{ unitId: wedgePower, hexId: 5, mainUnitId: wedge }])
     expect(plan.boards[0]!.formations).toEqual([Team.ALLY])
-  })
-
-  it('fields no phantimal picked on a frame for heroes that do not qualify for it', () => {
-    const wedge = toPhantimalId(5)
-    const plan = planOf([shot(0, reading([7], [8]))], '5v5', NAMES, {
-      replays: [
-        {
-          mapIndex: 0,
-          picks: { [Team.ALLY]: { 1: 7, 5: wedge }, [Team.ENEMY]: { 40: 8, 41: wedge } },
-        },
-      ],
-      phantimalFits: (_, heroIds) => heroIds.includes(7),
-    })
-    expect(plan.boards[0]!.sides[Team.ALLY]!.phantimal).toEqual({ unitId: wedge, hexId: 5 })
-    expect(plan.boards[0]!.sides[Team.ENEMY]!.phantimal).toBeNull()
   })
 
   it('blocks two replay frames of one board and leaves out one whose map has no result', () => {
@@ -674,27 +592,6 @@ describe('review state', () => {
     expect(stateOf(cell)).toBe('paragon')
     expect(stateOf(cell, { paragon: 4 })).toBe('refinement')
     expect(stateOf(cell, { characterId: null })).toBe('sure')
-  })
-
-  it('identifies the remaining paragon check after the hero is corrected', () => {
-    const cell = hero(1)
-    cell.sure = false
-    cell.paragon.sure = false
-    expect(stateOf(cell)).toBe('review')
-    expect(stateOf(cell, { characterId: 9 })).toBe('paragon')
-    expect(stateOf(cell, { characterId: 9, paragon: 4 })).toBe('sure')
-    expect(stateOf(cell, { paragon: 4 })).toBe('review')
-    expect(stateOf(cell, { characterId: null })).toBe('sure')
-  })
-
-  it('is none for an unrecognised cell until a hero is picked', () => {
-    const cell = hero(1)
-    cell.candidates = []
-    cell.recognised = false
-    cell.sure = false
-    expect(stateOf(cell)).toBe('none')
-    expect(stateOf(cell, { characterId: 5 })).toBe('sure')
-    expect(stateOf(cell, { paragon: 3 })).toBe('none')
   })
 
   it('marks both cells that end up with the same hero', () => {

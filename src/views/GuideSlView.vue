@@ -9,15 +9,24 @@
    (lib/pvp/generator/handover) are drawn on arrival. The picker edits the
    active roster, or under All heroes a draft (useSlRoster). The set is chosen
    only on Generate and stays as it is while the selection, the mode or the
-   maps change. A board draws the formation of its team's recorded game where
-   the team was recorded on its map, and the engine's elsewhere; the engine's
-   formations of the recorded boards, which their switches show, are worked
-   out in the worker once the set is drawn.
+   maps change. Where a board's team was recorded on its map, a comparison
+   picks that game's formation or the engine's (lib/pvp/generator/formation);
+   elsewhere the engine's is the only one. The worker makes them all before the
+   set is shown.
    The page is pre-rendered with its heading alone: the picker and the set
    follow the visitor's rosters, which the browser holds, so they are drawn
    after mount. */
 
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import SlAbout from '@/components/guide/sl/SlAbout.vue'
@@ -37,7 +46,7 @@ import UpgradeIconText from '@/components/ui/UpgradeIconText.vue'
 import { useSlFile } from '@/components/guide/sl/useSlFile'
 import { useSlRoster } from '@/components/guide/sl/useSlRoster'
 import { useArmedConfirm } from '@/composables/useArmedConfirm'
-import { readSavedBoards, readTeamsSlot } from '@/composables/useGridPersistence'
+import { holdsUnsavedBoards, readSavedBoards } from '@/composables/useGridPersistence'
 import { useToast } from '@/composables/useToast'
 import type { AttrRecord } from '@/lib/characters/attributes'
 import { tilesLayout } from '@/lib/mapLookup'
@@ -64,11 +73,9 @@ import {
   type TeamVariantChoice,
   type VariantMatch,
 } from '@/lib/teams/modes'
-import { holdsUnsavedWork } from '@/lib/teams/savedTeam'
 import { useGameDataStore } from '@/stores/gameData'
 import { useI18nStore } from '@/stores/i18n'
 import { useRosters } from '@/stores/rosters'
-import { useTeamLibrary } from '@/stores/teamLibrary'
 import { setupSlContentMeta } from '@/utils/contentMeta'
 import { textGap } from '@/utils/skillLabels'
 
@@ -93,7 +100,6 @@ const {
   run,
 } = useSlFile()
 const rosters = useRosters()
-const library = useTeamLibrary()
 const router = useRouter()
 // The debug view (?tab=debug) puts a switch between a board's two formations on
 // every board that has both, with their scores.
@@ -233,6 +239,12 @@ const picksOf = (
 ): SlPick[] =>
   slPicks(levels, (id) => gameData.getCharacterById(id)?.faction, locked.value.ids, rules)
 
+// A run left behind by leaving the page must not show its message on the next one.
+let live = true
+onScopeDispose(() => {
+  live = false
+})
+
 const generate = async (): Promise<void> => {
   const file = slFile()
   if (!file) return
@@ -250,7 +262,9 @@ const generate = async (): Promise<void> => {
       const chosenFor = { mode: mode.value, variant: variant.value }
       const boards = boardsFor(file)
       const { set, refused } = await generateSet(picks, boards)
+      if (!live) return
       const draws = set ? await placeSet(set, boards) : []
+      if (!live) return
       // Each swap is tried once per set and formation, when first shown.
       const tried = new Map<string, Promise<SwapPreview | null>>()
       const teams = (set?.teams ?? []).map((t, index): SlShownTeam => {
@@ -276,7 +290,10 @@ const generate = async (): Promise<void> => {
                 ([hexId, unit]): [number, number] => [hexId, unit],
               )
               const swap = { board, team: t, units, out: [...out], into: [...into] }
-              found = previewSwap(swap).catch(() => null)
+              found = previewSwap(swap).catch(() => {
+                tried.delete(key)
+                return null
+              })
               tried.set(key, found)
             }
             return found
@@ -323,9 +340,7 @@ const openArmed = computed(
 const open = (): void => {
   if (!shown.value || !drawn.value) return
   const { mode } = shown.value
-  const slot = readTeamsSlot(mode)
-  const replacing = slot !== null && holdsUnsavedWork(slot.data, library.get(slot.sourceId))
-  if (replacing && !armedConfirm.confirm(openKey(mode))) {
+  if (holdsUnsavedBoards(mode) && !armedConfirm.confirm(openKey(mode))) {
     show(i18n.t('app.sl-open-replaces', { mode }), 'info')
     return
   }

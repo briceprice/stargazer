@@ -95,9 +95,10 @@ export interface UnitAssignment {
 
 /* Each portrait's unit among the lineup's heroes, their companions and the
  * phantimal the portraits show, when the heroes qualify for it, best matches
- * first; a review pick (a unit id, or null for none) stands as made while
- * the side can field it. Companions of one owner that share an image cannot
- * be told apart, so they take their ids in tile order. */
+ * first; a review pick (a unit id, or null for none) stands as made while the
+ * side can field it, and counts again once it can. Companions of one owner
+ * that share an image cannot be told apart, so they take their ids in tile
+ * order. */
 export function assignUnits(
   units: readonly UnitReading[],
   heroIds: readonly number[],
@@ -119,21 +120,23 @@ export function assignUnits(
   }
   if (phantimal) pool.push(...slotsOf(phantimal.id))
 
-  const taken = new Set<number>()
-  const out: UnitAssignment[] = units.map((_, i) => {
+  const fieldable = (unitId: number): boolean =>
+    inPhantimalBand(unitId)
+      ? phantimalFits(phantimalOwnerId(unitId))
+      : pool.some((slot) => slot.unitId === unitId)
+  const picks = units.map((_, i) => {
     const pick = overrides[i]
+    return pick === undefined || pick === null || fieldable(pick) ? pick : undefined
+  })
+  const taken = new Set<number>()
+  const out: UnitAssignment[] = picks.map((pick) => {
     if (pick === undefined) return { unitId: null, state: 'none' }
-    // A pick of a phantimal's unit fields nothing while the heroes do not
-    // qualify for it, and counts again once they do.
-    if (pick !== null && inPhantimalBand(pick) && !phantimalFits(phantimalOwnerId(pick))) {
-      return { unitId: null, state: 'none' }
-    }
     if (pick !== null) taken.add(pick)
     return { unitId: pick, state: 'sure' }
   })
   const pairs: { i: number; slot: Slot; score: number }[] = []
   units.forEach((unit, i) => {
-    if (overrides[i] !== undefined || unfit.has(i)) return
+    if (picks[i] !== undefined || unfit.has(i)) return
     for (const slot of pool) {
       const score = scoreOf(unit, slot.art)
       if (score >= ASSIGN_FLOOR) pairs.push({ i, slot, score })
@@ -149,6 +152,14 @@ export function assignUnits(
     matched.push({ i, slot, score })
   }
   const familyOf = (slot: Slot): number => slot.owner ?? slot.unitId
+  // The portraits a swap is weighed with: those matched, and those picked in review.
+  const placed = [
+    ...matched,
+    ...picks.flatMap((pick, i) => {
+      const slot = pool.find((s) => s.unitId === pick)
+      return slot ? [{ i, slot, score: Math.max(-1, scoreOf(units[i]!, slot.art)) }] : []
+    }),
+  ]
   for (const { i, slot, score } of matched) {
     const lead = Math.min(
       ...pool
@@ -156,10 +167,13 @@ export function assignUnits(
         .flatMap((s) => {
           const own = score - scoreOf(units[i]!, s.art)
           const partners =
-            familyOf(s) === familyOf(slot) ? matched.filter((m) => m.slot.art === s.art) : []
-          return partners.length
-            ? partners.map((m) => own + m.score - scoreOf(units[m.i]!, slot.art))
-            : [own]
+            familyOf(s) === familyOf(slot) ? placed.filter((m) => m.slot.art === s.art) : []
+          if (!partners.length) return [own]
+          return partners.map((m) => {
+            const swap = own + m.score - scoreOf(units[m.i]!, slot.art)
+            // A pick stands whatever its likeness, so it only adds to the lead.
+            return picks[m.i] === undefined ? swap : Math.max(own, swap)
+          })
         }),
     )
     const sure = score >= SURE_SCORE && lead >= SURE_MARGIN
@@ -169,7 +183,7 @@ export function assignUnits(
   // likeness to its own art (an outfit the data pack lacks) is matched last by
   // elimination, for review.
   const leftover = units.flatMap((unit, i) =>
-    out[i]!.state === 'none' && overrides[i] === undefined && !unfit.has(i)
+    out[i]!.state === 'none' && picks[i] === undefined && !unfit.has(i)
       ? pool
           .filter((slot) => !taken.has(slot.unitId))
           .map((slot) => ({ i, slot, score: Math.max(-1, scoreOf(unit, slot.art)) }))
@@ -202,23 +216,50 @@ export function assignUnits(
 }
 
 /* A lineup from the portraits alone, for a board with neither a result shot
- * nor a card row: each portrait's best hero, surest portraits first. A
- * portrait whose best hero is already taken and spawns companions is taken
- * for one of them rather than for another hero. */
-export function heroesFromUnits(units: readonly UnitReading[]): number[] {
-  const heroes: number[] = []
+ * nor a card row: the heroes picked in review, then the best hero of each
+ * portrait without a pick, surest portraits first. A portrait that matches a
+ * companion or a phantimal best names no hero, since it resembles one well
+ * enough to fill a free place. One whose best hero is already taken and spawns
+ * companions is taken for one of them rather than for another hero. */
+export function heroesFromUnits(
+  units: readonly UnitReading[],
+  overrides: Readonly<Record<number, number | null>>,
+): number[] {
+  const picked = Object.values(overrides).filter(
+    (id): id is number => id !== null && isBaseHeroId(id),
+  )
+  const heroes = [...new Set(picked)]
   const ranked = units
-    .map((unit) => unit.candidates.filter((c) => isBaseHeroId(c.characterId)))
-    .sort((a, b) => (b[0]?.score ?? 0) - (a[0]?.score ?? 0))
-  for (const candidates of ranked) {
-    if (heroes.length === BASE_TEAM_SIZE) break
-    const top = candidates[0]
-    if (!top || (heroes.includes(top.characterId) && companionIdsOf(top.characterId).length > 0))
-      continue
-    const pick = candidates.find((c) => c.score >= SURE_SCORE && !heroes.includes(c.characterId))
+    .filter((_, i) => overrides[i] === undefined)
+    .flatMap(({ candidates }) => {
+      const top = candidates[0]
+      return top && isBaseHeroId(top.characterId) ? [{ top, candidates }] : []
+    })
+    .sort((a, b) => b.top.score - a.top.score)
+  for (const { top, candidates } of ranked) {
+    if (heroes.length >= BASE_TEAM_SIZE) break
+    if (heroes.includes(top.characterId) && companionIdsOf(top.characterId).length > 0) continue
+    const pick = candidates.find(
+      (c) =>
+        isBaseHeroId(c.characterId) && c.score >= SURE_SCORE && !heroes.includes(c.characterId),
+    )
     if (pick) heroes.push(pick.characterId)
   }
   return heroes
+}
+
+/* The hero a portrait's pick takes out of a lineup the portraits name: the
+ * lineup without the pick, less the lineup with it. The portrait's choices keep
+ * offering the hero, so that the pick can be undone. */
+export function heroesPickedAway(
+  units: readonly UnitReading[],
+  overrides: Readonly<Record<number, number | null>>,
+  index: number,
+): number[] {
+  if (overrides[index] === undefined) return []
+  const others = Object.fromEntries(Object.entries(overrides).filter(([i]) => Number(i) !== index))
+  const lineup = heroesFromUnits(units, overrides)
+  return heroesFromUnits(units, others).filter((id) => !lineup.includes(id))
 }
 
 // ---------- the side ----------
@@ -229,6 +270,9 @@ export interface PlacedUnit {
   unitId: number | null
   hexId: number
 }
+
+// A unit seen, without a tile when its board lacks the one it was seen on.
+export type SeenUnit = Pick<PlacedUnit, 'unitId'> & Partial<Pick<PlacedUnit, 'hexId'>>
 
 // A formation shot's portraits as the units they are taken for.
 export function assignedPortraits(
@@ -372,24 +416,28 @@ export function placedPicks(
  * a phantimal its heroes stopped qualifying for, fields nothing. A shot that
  * shows every hero and no phantimal fields none; one short of heroes may have
  * lost its phantimal with them, so it places the lineup's (as the plan does).
- * Shared by the review and its card's count. */
+ * `holds`: whether the board has a tile; a portrait or a pick on one it lacks
+ * leaves its unit to place. Shared by the review and its card's count. */
 export function missingUnits(
   lineup: readonly number[],
   portraits: readonly PlacedUnit[],
   options: readonly number[],
   picks: Readonly<Record<number, number>>,
+  holds: (hexId: number) => boolean,
 ): { order: number[]; options: number[]; picks: Map<number, number> } {
-  const shown = portraits.map((u) => u.unitId)
+  const standing = portraits.filter((u) => holds(u.hexId))
+  const shown = standing.map((u) => u.unitId)
   const pickable = options.filter((unitId) => pickableUnit(unitId, shown))
   const placed = new Map(
-    placedPicks(picks, portraits)
-      .filter(({ unitId }) => pickable.includes(unitId))
+    placedPicks(picks, standing)
+      .filter(({ unitId, hexId }) => holds(hexId) && pickable.includes(unitId))
       .map(({ hexId, unitId }) => [hexId, unitId] as const),
   )
-  const short = lineup.some((unitId) => !shown.includes(unitId))
+  const seen = portraits.map((u) => u.unitId)
+  const short = lineup.some((unitId) => !seen.includes(unitId))
   const order = placingOrder(
     lineup,
-    [...shown, ...placed.values()].filter(
+    [...shown, ...placed.values(), ...seen].filter(
       (id): id is number => id !== null && options.includes(id),
     ),
     short ? lineupPhantimal(options) : null,
@@ -400,9 +448,9 @@ export function missingUnits(
 /* One side of a board as the side-load places it: each hero with its
  * upgrades on the tile it was seen on, or on a random free tile when it was
  * not; the companions and phantimal seen, the phantimal on a random free tile
- * when only its companion was; and the artifact. */
+ * when it or its companion was seen without one; and the artifact. */
 export function formationSide(
-  seen: readonly PlacedUnit[],
+  seen: readonly SeenUnit[],
   heroes: readonly LineupEntry[],
   artifact: number | null,
 ): SideLoadBoard {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /* Image intake shared by the Image Stitcher and the screenshot imports: drop
-   or pick, emitting the image files. A paste is its host's to take
+   or pick, emitting the image files, none of them when what was given is no
+   image, for the host to say so. A paste is its host's to take
    (usePasteImages), since a host with several zones sorts it between them. */
 
 import { ref } from 'vue'
@@ -8,6 +9,7 @@ import { ref } from 'vue'
 import IconImage from '@/components/ui/IconImage.vue'
 import { useI18nStore } from '@/stores/i18n'
 import { imageFilesFromDrop, imageFilesFromInput } from '@/utils/imageFile'
+import { clickOnKey } from '@/utils/keyboard'
 
 const i18n = useI18nStore()
 
@@ -32,16 +34,14 @@ const openPicker = () => {
 }
 
 const handleFileInput = (event: Event) => {
-  const files = imageFilesFromInput(event)
-  if (files.length) emit('add', files)
+  emit('add', imageFilesFromInput(event))
   ;(event.target as HTMLInputElement).value = '' // allow re-selecting the same file
 }
 
 const handleDrop = (event: DragEvent) => {
   isDragging.value = false
   if (disabled) return
-  const files = imageFilesFromDrop(event)
-  if (files.length) emit('add', files)
+  emit('add', imageFilesFromDrop(event))
 }
 </script>
 
@@ -53,8 +53,7 @@ const handleDrop = (event: DragEvent) => {
     :tabindex="disabled ? -1 : 0"
     :aria-disabled="disabled"
     @click="openPicker"
-    @keydown.enter.prevent="openPicker"
-    @keydown.space.prevent="openPicker"
+    @keydown="clickOnKey"
     @dragover.prevent="isDragging = !disabled"
     @dragleave.prevent="isDragging = false"
     @drop.prevent="handleDrop"

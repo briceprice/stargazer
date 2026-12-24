@@ -27,6 +27,8 @@ import RenameButton from '@/components/ui/RenameButton.vue'
 import SegmentedPicker from '@/components/ui/SegmentedPicker.vue'
 import TextMarked from '@/components/ui/TextMarked.vue'
 import { useArmedConfirm } from '@/composables/useArmedConfirm'
+import { useDriveSync } from '@/composables/useDriveSync'
+import { holdsUnsavedBoards } from '@/composables/useGridPersistence'
 import { useInlineRename } from '@/composables/useInlineRename'
 import { useTeamsTransfer } from '@/composables/useLibraryTransfer'
 import { useSavedTeamSearch } from '@/composables/useSavedTeamSearch'
@@ -52,10 +54,13 @@ import { useI18nStore } from '@/stores/i18n'
 import { useTeamLibrary } from '@/stores/teamLibrary'
 import { readStorage, writeStorage } from '@/utils/storage'
 
-const { loadedTeamId } = defineProps<{
+const { loadedTeamId, unsavedMode } = defineProps<{
   // The team the live boards were loaded from / last saved to; its card gets
   // the "Loaded" ring (the same provenance the Unsaved-changes indicator uses).
   loadedTeamId: string | null
+  // The mode on show while its boards hold unsaved work, which the stored
+  // boards may not: another open tab stores its own over them.
+  unsavedMode: TeamModeKey | null
 }>()
 
 const emit = defineEmits<{ load: [team: SavedTeam] }>()
@@ -174,8 +179,16 @@ const modeChip = (team: SavedTeam): string => i18n.t(TEAM_MODES[team.mode].label
 
 const updatedLabel = useUpdatedLabel()
 
-// 'all' = the Delete all button; team ids arm the per-card Delete.
+// 'all' = the Delete all button; team ids arm the per-card Delete, and
+// `load:` and `duplicate:` ids the two buttons that replace the boards.
 const { armed, confirm } = useArmedConfirm()
+
+const mayReplaceBoards = (key: string, team: SavedTeam): boolean =>
+  (team.mode !== unsavedMode && !holdsUnsavedBoards(team.mode)) || confirm(key)
+
+const handleLoad = (team: SavedTeam): void => {
+  if (mayReplaceBoards(`load:${team.id}`, team)) emit('load', team)
+}
 
 const handleDelete = (team: SavedTeam): void => {
   if (!confirm(team.id)) return
@@ -201,6 +214,7 @@ const openPreview = (team: SavedTeam): void => {
 }
 
 const handleDuplicate = (team: SavedTeam): void => {
+  if (!mayReplaceBoards(`duplicate:${team.id}`, team)) return
   const copy = library.duplicate(team.id)
   if (!copy) {
     error(i18n.t('app.teams-limit', { max: MAX_SAVED_TEAMS }))
@@ -278,6 +292,13 @@ const handleExport = (): void => {
   }
 }
 
+const { account } = useDriveSync()
+const storageHint = computed((): string =>
+  account.value
+    ? `${i18n.t('app.storage-hint-drive')} ${i18n.t('app.data-delete-all-drive')}`
+    : i18n.t('app.storage-hint'),
+)
+
 const exportTip = computed((): string =>
   exportFiltered.value
     ? i18n.t('app.tooltip-export-filtered', { filters: filterSummary.value })
@@ -294,9 +315,7 @@ const exportTip = computed((): string =>
             <span class="library-count" :class="{ warn: nearCap }">
               {{ library.count }} / {{ MAX_SAVED_TEAMS }}
             </span>
-            <InfoTipButton :label="i18n.t('app.storage-hint')">{{
-              i18n.t('app.storage-hint')
-            }}</InfoTipButton>
+            <InfoTipButton :label="storageHint">{{ storageHint }}</InfoTipButton>
             <PageControlsItem place="settings">
               <ChoicePicker
                 v-if="library.count > 1"
@@ -455,11 +474,24 @@ const exportTip = computed((): string =>
           </div>
 
           <div class="card-actions">
-            <button type="button" class="card-btn primary" @click="emit('load', team)">
-              {{ i18n.t('app.load') }}
+            <button
+              type="button"
+              class="card-btn primary"
+              :class="{ 'confirm-armed': armed === `load:${team.id}` }"
+              @click="handleLoad(team)"
+            >
+              <ConfirmLabel :armed="armed === `load:${team.id}`" :label="i18n.t('app.load')" />
             </button>
-            <button type="button" class="card-btn" @click="handleDuplicate(team)">
-              {{ i18n.t('app.duplicate') }}
+            <button
+              type="button"
+              class="card-btn"
+              :class="{ 'confirm-armed': armed === `duplicate:${team.id}` }"
+              @click="handleDuplicate(team)"
+            >
+              <ConfirmLabel
+                :armed="armed === `duplicate:${team.id}`"
+                :label="i18n.t('app.duplicate')"
+              />
             </button>
             <button
               type="button"

@@ -1,4 +1,4 @@
-import { onMounted, onScopeDispose, onUnmounted, readonly, ref, watch, type Ref } from 'vue'
+import { onScopeDispose, onUnmounted, readonly, ref, watch, type Ref } from 'vue'
 
 import { isTouchHover } from '@/utils/pointer'
 import { useOverlay } from './useOverlay'
@@ -6,10 +6,8 @@ import { useOverlay } from './useOverlay'
 /* Open state for a dropdown whose root element wraps both the trigger and the
  * panel, so the trigger's own click never counts as an outside click.
  *
- * - Outside clicks close it (useOverlay), heard on capture so one inside a
- *   modal, which stops its clicks, still counts.
- * - Escape closes only the dropdown: the capture-phase handler stops the key
- *   before bubble-phase handlers (a surrounding modal or popup) see it.
+ * - Escape and outside clicks close it (useOverlay), the clicks heard on
+ *   capture so one that its target stops still counts.
  * - `hover` opens it for mouse pointers, once the pointer has stayed a moment,
  *   so one passing over opens nothing. Touch is excluded, as in
  *   useHoverTooltip: a tap fires a synthetic mouseenter whose hover-open the
@@ -70,12 +68,6 @@ export function isInDropdownOf(owner: Element, target: Element): boolean {
     }
   }
   return false
-}
-
-/* A link row clicked with a modifier key opens in another tab or window, and
- * the page it was clicked on keeps the choice it had. */
-export function opensElsewhere(e: MouseEvent): boolean {
-  return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
 }
 
 export function useDropdown({
@@ -151,16 +143,7 @@ export function useDropdown({
     capture: true,
   })
 
-  const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape') return
-    stopWaiting()
-    if (!open.value) return
-    e.stopPropagation()
-    hide()
-  }
-  onMounted(() => document.addEventListener('keydown', onKeyDown, { capture: true }))
   onUnmounted(() => {
-    document.removeEventListener('keydown', onKeyDown, { capture: true })
     stopWaiting()
     clearTimeout(closeTimer)
     forget()

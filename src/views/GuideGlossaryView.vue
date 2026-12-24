@@ -7,17 +7,13 @@ import { useRoute } from 'vue-router'
 
 import GuideSearch from '@/components/guide/GuideSearch.vue'
 import { GLOSSARY_GROUP_LABEL } from '@/lib/glossary'
-import type { AppLocale } from '@/lib/types/i18n'
 import type { SkillGlossary } from '@/lib/types/skill'
-import en from '@/pack/text/skill/en/_glossary.json'
-import ja from '@/pack/text/skill/ja/_glossary.json'
-import ko from '@/pack/text/skill/ko/_glossary.json'
-import zh from '@/pack/text/skill/zh/_glossary.json'
 import { useGameDataStore } from '@/stores/gameData'
 import { useI18nStore } from '@/stores/i18n'
 import { setupGuideContentMeta } from '@/utils/contentMeta'
 import { glossaryColumns, glossaryGroups } from '@/utils/glossary'
 import { formatToCamelCase } from '@/utils/nameFormatting'
+import { foldText } from '@/utils/searchHighlight'
 import { appLabel } from '@/utils/skillLabels'
 
 import '@/styles/content.css'
@@ -25,7 +21,11 @@ import '@/styles/guide.css'
 
 // In the page's own bundle, so it pre-renders with its text. The same files
 // ride the skill text's language chunks; the bundler keeps one copy of each.
-const PACKS: Record<AppLocale, SkillGlossary> = { en, ja, ko, zh }
+// A glob rather than imports, so that a copy without the data pack still opens.
+const PACKS = import.meta.glob<SkillGlossary>('@/pack/text/skill/{en,ja,ko,zh}/_glossary.json', {
+  eager: true,
+  import: 'default',
+})
 
 // A term's longer explanation, written per language (content/glossary) and
 // shown closed under its description.
@@ -47,21 +47,21 @@ const label = (key: string): string => appLabel(key, lang.value)
 const more = (key: string): Component | undefined =>
   MORE[`/src/content/glossary/${formatToCamelCase(key)}.${lang.value}.vue`]
 
-const groups = computed(() => glossaryGroups(PACKS[lang.value], lang.value))
+const groups = computed(() => {
+  const pack = PACKS[`/src/pack/text/skill/${lang.value}/_glossary.json`]
+  return glossaryGroups(pack ?? { stats: [], keywords: [] }, lang.value)
+})
 
 const query = ref('')
 
 const found = computed(() => {
-  const wanted = query.value.trim().toLowerCase()
+  const wanted = foldText(query.value.trim())
+  const holds = (text?: string | null): boolean => !!text && foldText(text).includes(wanted)
   return groups.value
     .map(({ group, terms }) => ({
       group,
       terms: terms.filter(
-        (term) =>
-          !wanted ||
-          term.name.toLowerCase().includes(wanted) ||
-          term.description?.toLowerCase().includes(wanted) ||
-          term.note?.toLowerCase().includes(wanted),
+        (term) => !wanted || holds(term.name) || holds(term.description) || holds(term.note),
       ),
     }))
     .filter(({ terms }) => terms.length > 0)

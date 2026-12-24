@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 
@@ -142,6 +142,12 @@ const tabs = computed(() => [
 const { targetHexId, liftedHexId, tabRequest, clearTargetHex, clearTargets, clearLiftedHex } =
   useSelectionState()
 const sheetExpanded = ref(false)
+// The gestures are shared state, so one left pending would still be there on the
+// next visit.
+onScopeDispose(() => {
+  clearTargets()
+  clearLiftedHex()
+})
 
 // Tapping a grid cell targets it: jump to the picker, open the sheet; placing
 // (which clears the target) collapses it so the grid result is visible. The
@@ -305,9 +311,11 @@ if (!sharedLinkRestored && activeTab.value === 'honorDuel') duelBoard.open(null)
 // No restored share link: restore the stored board of the tab the page opened
 // on. Done on mount because localStorage is unavailable during SSG, so the first
 // client render matches the pre-rendered empty grid. Autosave starts after the
-// restore so the restore isn't what triggers a write.
+// restore so the restore isn't what triggers a write, and not at all when the
+// game data failed to load: it would write the empty board over the stored one.
 onMounted(() => {
-  if (!sharedLinkRestored && gameDataStore.dataLoaded) {
+  if (!gameDataStore.dataLoaded) return
+  if (!sharedLinkRestored) {
     const flags = duelShown.value ? boards.openDuel() : boards.openArena()
     if (flags) applyFlags(flags)
   }

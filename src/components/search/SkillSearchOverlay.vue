@@ -7,6 +7,7 @@ import IconPage from '@/components/ui/IconPage.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import { useGuideSearch, type PageMatch, type TermMatch } from '@/composables/useGuideSearch'
 import { useNarrowViewport } from '@/composables/useNarrowViewport'
+import { useOverlay } from '@/composables/useOverlay'
 import { useRecentHeroes } from '@/composables/useRecentHeroes'
 import { useScrollLock } from '@/composables/useScrollLock'
 import { useSearchOverlay } from '@/composables/useSearchOverlay'
@@ -25,7 +26,7 @@ import { useI18nStore } from '@/stores/i18n'
 import { SPLIT_MIN_WIDTH } from '@/utils/breakpoints'
 import { guideMenu } from '@/utils/guideMenu'
 import { loadCharacterImages } from '@/utils/imageLoader'
-import { isComposing } from '@/utils/keyboard'
+import { focusedElement, isComposing, isTextField } from '@/utils/keyboard'
 import {
   DENSE_SCRIPT_RE,
   renderRichText,
@@ -521,25 +522,13 @@ const visibleBox = computed(() =>
       },
 )
 
-// The overlay is the topmost layer (the shortcut can open it above SkillModal),
-// Escape is handled in capture phase and stopped before any other listener,
-// document-level ones included: one press closes only the overlay, never
-// what sits beneath.
-const onCaptureKeydown = (e: KeyboardEvent) => {
-  if (e.key !== 'Escape' || !isOpen.value || isComposing(e)) return
-  e.stopImmediatePropagation()
-  close()
-}
-onMounted(() => document.addEventListener('keydown', onCaptureKeydown, { capture: true }))
-onUnmounted(() => document.removeEventListener('keydown', onCaptureKeydown, { capture: true }))
+const panelRef = ref<HTMLElement | null>(null)
+useOverlay({ elementRef: panelRef, isOpen, onClose: close, modal: true })
 
-// Clicks never leave the overlay: document-level click-outside listeners on
-// surfaces beneath (BaseModal's useOverlay) would otherwise treat a click on
-// this body-teleported layer as "outside" and close themselves. The backdrop
-// itself closes only the overlay.
-const onBackdropClick = (e: MouseEvent) => {
-  e.stopPropagation()
-  if (e.target === e.currentTarget) close()
+// Focus stays in the field, which answers Tab and the arrow keys, wherever in
+// the panel the mouse is pressed.
+const keepFocus = (e: MouseEvent) => {
+  if (e.target !== inputRef.value) e.preventDefault()
 }
 
 // Navigations the overlay did not cause (back/forward) close it; leaving it
@@ -555,10 +544,10 @@ watch(
 // Focus moves into the input on open (query pre-selected so typing replaces
 // it) and returns to whatever opened the overlay on close, without scrolling
 // the page to it: the shortcut opens the overlay wherever focus was left.
-let opener: HTMLElement | null = null
+let opener: HTMLElement | SVGElement | null = null
 watch(isOpen, (open) => {
   if (open) {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    opener = focusedElement()
     void nextTick(() => {
       inputRef.value?.focus()
       inputRef.value?.select()
@@ -581,14 +570,9 @@ const onGlobalKeydown = (e: KeyboardEvent) => {
   // Bare `/` only: not while typing elsewhere, and not as part of a browser
   // chord (Ctrl+/ or ⌘+/).
   if (e.key === '/' && !isOpen.value && !e.metaKey && !e.ctrlKey && !e.altKey) {
-    const t = e.target
-    const typing =
-      t instanceof HTMLElement &&
-      (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
-    if (!typing) {
-      e.preventDefault()
-      open()
-    }
+    if (isTextField(e.target)) return
+    e.preventDefault()
+    open()
   }
 }
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
@@ -598,13 +582,15 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 <template>
   <Teleport v-if="mounted" to="body">
     <Transition name="sso">
-      <div v-if="isOpen" class="sso-backdrop" :style="visibleBox" @click="onBackdropClick">
+      <div v-if="isOpen" class="sso-backdrop" :style="visibleBox">
         <div
+          ref="panelRef"
           class="sso-panel"
           :class="{ wide: paneVisible }"
           role="dialog"
           aria-modal="true"
           :aria-label="i18n.t('app.skill-search-placeholder')"
+          @mousedown="keepFocus"
         >
           <div class="sso-input-row">
             <IconSearch :size="18" class="sso-icon" />
@@ -619,6 +605,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
               aria-controls="sso-list"
               :aria-activedescendant="rows.length ? `sso-opt-${selected}` : undefined"
               :placeholder="i18n.t('app.skill-search-placeholder')"
+              maxlength="100"
               autocomplete="off"
               spellcheck="false"
               @keydown="onInputKeydown"

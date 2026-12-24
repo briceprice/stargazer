@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /* A formation shot's units in its review grid: each portrait as the shot
    shows it, its tile, and the unit it is taken for, picked from the units its
-   side can field, over two numbered boards, the screenshot's and the side as
+   side can field, and from every hero while the portraits alone name the
+   side's heroes, over two numbered boards, the screenshot's and the side as
    it will be placed, so a tile can be checked against both. A portrait on the
    screenshot opens its unit's choices too, the reading to confirm first, so a
    unit is checked without scrolling to its card. The units it misses are
@@ -14,6 +15,7 @@ import { computed, ref, useId } from 'vue'
 import ImportCell from '@/components/import/ImportCell.vue'
 import ImportCellGrid from '@/components/import/ImportCellGrid.vue'
 import ImportCellState from '@/components/import/ImportCellState.vue'
+import ImportHeroPicker from '@/components/import/ImportHeroPicker.vue'
 import ImportSideHead from '@/components/import/ImportSideHead.vue'
 import TeamImportNextBadge from '@/components/teams/TeamImportNextBadge.vue'
 import TeamImportPlaceCount from '@/components/teams/TeamImportPlaceCount.vue'
@@ -24,18 +26,18 @@ import TeamImportTileMark, { ringWidth } from '@/components/teams/TeamImportTile
 import TeamImportTileNumber from '@/components/teams/TeamImportTileNumber.vue'
 import TeamImportTilePicker from '@/components/teams/TeamImportTilePicker.vue'
 import DropdownSelect, { type DropdownItem } from '@/components/ui/DropdownSelect.vue'
-import { useBoardPopup } from '@/composables/useBoardPopup'
 import { missingPlacing, type FormationUnits, type ImportShot } from '@/composables/useTeamImport'
-import { useTilePlacing, type PickerItem } from '@/composables/useTilePlacing'
+import { useTilePlacing, type PickerItem, type TilePicker } from '@/composables/useTilePlacing'
 import { useUnitLabels } from '@/composables/useUnitLabels'
 import { isBaseHeroId } from '@/lib/characters/character'
 import { BOARD_HEXES, hexCentre, hexCorners } from '@/lib/import/screens/formation/board'
 import { RING_RADIUS, RING_RISE } from '@/lib/import/screens/formation/layout'
 import { isFormationReading } from '@/lib/import/screens/formation/types'
 import { deploymentTiles } from '@/lib/maps'
-import { portraitOptions, type UnitAssignment } from '@/lib/teams/formationImport'
+import { heroesPickedAway, portraitOptions, type UnitAssignment } from '@/lib/teams/formationImport'
 import { Team, teamLabelKey } from '@/lib/types/team'
 import { useI18nStore } from '@/stores/i18n'
+import { clickOnKey } from '@/utils/keyboard'
 
 const { shot, units } = defineProps<{
   shot: ImportShot
@@ -63,19 +65,30 @@ interface UnitView {
   items: DropdownItem[]
 }
 
+// The units a portrait may be taken for.
+const unitChoices = (index: number): number[] => {
+  const reading = shot.reading
+  if (!reading || !isFormationReading(reading)) return []
+  const away = units.anyHero ? heroesPickedAway(reading.units, shot.unitOverrides, index) : []
+  const assigned = units.assignments.map((assignment) => assignment.unitId)
+  return portraitOptions([...away, ...units.options], assigned, index)
+}
+
 const unitViews = computed((): UnitView[] => {
   const reading = shot.reading
   if (!reading || !isFormationReading(reading)) return []
-  const assigned = units.assignments.map((assignment) => assignment.unitId)
+  // A pick of a unit the side no longer fields is kept, and is no edit until it does.
+  const counts = (pick: number | null | undefined): boolean =>
+    pick === null || (pick !== undefined && units.options.includes(pick))
   return units.assignments.map((assignment, index) => ({
     index,
     unitId: assignment.unitId,
     state: assignment.state,
-    edited: shot.unitOverrides[index] !== undefined,
+    edited: counts(shot.unitOverrides[index]),
     tile: reading.units[index]?.hexId ?? 0,
     card: shot.unitCards[index] ?? '',
     items: [
-      ...portraitOptions(units.options, assigned, index).map((id) => ({
+      ...unitChoices(index).map((id) => ({
         key: String(id),
         label: unitName(id),
         selected: id === assignment.unitId,
@@ -87,6 +100,26 @@ const unitViews = computed((): UnitView[] => {
 
 const pickUnit = (index: number, key: string): void => {
   emit('setUnit', shot.id, index, key === 'none' ? null : Number(key))
+}
+
+// The picker of every hero, for one portrait, under the control that opened it.
+const heroPicker = ref<{ index: number; toggle: Element } | null>(null)
+
+const heroCandidates = computed(() => {
+  const reading = shot.reading
+  if (!heroPicker.value || !reading || !isFormationReading(reading)) return []
+  return reading.units[heroPicker.value.index]?.candidates ?? []
+})
+
+const browseHeroes = (index: number): void => {
+  const toggle = sectionEl.value?.querySelectorAll('.unit-pick')[index]
+  if (toggle) heroPicker.value = { index, toggle }
+}
+
+const setHero = (unitId: number | null): void => {
+  const target = heroPicker.value
+  heroPicker.value = null
+  if (target) emit('setUnit', shot.id, target.index, unitId)
 }
 
 // The unit pointed at in the list, ringed on both boards.
@@ -190,7 +223,9 @@ const missingRows = computed(() => (shotTeam.value === null ? [] : rows(shotTeam
 
 // The side's units on a tile, of every unit it fields: the portraits' and the missing ones.
 const placeCount = computed(() => {
-  const shown = unitViews.value.filter((view) => view.unitId !== null).length
+  const shown = unitViews.value.filter(
+    (view) => view.unitId !== null && units.placed?.holds(view.tile),
+  ).length
   return {
     placed: shown + missingRows.value.filter((row) => row.tile !== null).length,
     total: shown + missingRows.value.length,
@@ -244,11 +279,16 @@ const boardFrame = ref<HTMLElement>()
 
 // Where a popup opens: under the middle of what was clicked, measured on
 // screen, since the board may be drawn smaller than its box.
-const anchorAt = (event: Event, y: 'middle' | 'bottom'): { left: number; top: number } | null => {
+const anchorAt = (
+  event: Event,
+  y: 'middle' | 'bottom',
+): Pick<TilePicker, 'left' | 'top' | 'opener'> | null => {
   const frame = boardFrame.value?.getBoundingClientRect()
   if (!frame) return null
-  const target = (event.currentTarget as Element).getBoundingClientRect()
+  const opener = event.currentTarget as Element
+  const target = opener.getBoundingClientRect()
   return {
+    opener,
     left: (target.left + target.width / 2 - frame.left) / frame.width,
     top:
       ((y === 'middle' ? target.top + target.height / 2 : target.bottom) - frame.top) /
@@ -260,22 +300,17 @@ const clickShotTile = (hexId: number, event: Event): void => {
   const team = shotTeam.value
   const at = anchorAt(event, 'middle')
   if (!at || team === null) return
-  portraitPicker.value = null
   clickTile({ hexId, side: team, ...at })
 }
 
 // A portrait clicked on the screenshot, whose choices open under it.
-const portraitPicker = ref<{ index: number; hexId: number; left: number; top: number } | null>(null)
-useBoardPopup(
-  () => portraitPicker.value !== null,
-  () => (portraitPicker.value = null),
-)
+const portraitPicker = ref<(Omit<TilePicker, 'side'> & { index: number }) | null>(null)
 
 const clickPortrait = (index: number, event: Event): void => {
   const view = unitViews.value[index]
   const at = anchorAt(event, 'bottom')
+  heroPicker.value = null
   if (!view || !at) return
-  tilePicker.value = null
   portraitPicker.value =
     portraitPicker.value?.index === index ? null : { index, hexId: view.tile, ...at }
 }
@@ -290,11 +325,7 @@ const portraitChoices = computed(() => {
     unitViews.value.find((v) => v.unitId === unitId)?.tile ??
     missingRows.value.find((row) => row.unitId === unitId)?.tile ??
     null
-  const options = portraitOptions(
-    units.options,
-    units.assignments.map((assignment) => assignment.unitId),
-    target.index,
-  )
+  const options = unitChoices(target.index)
   const item = (unitId: number): PickerItem => ({ unitId, tile: tileOf(unitId) })
   return {
     view,
@@ -305,6 +336,12 @@ const portraitChoices = computed(() => {
     confirm: view.state === 'review' && view.unitId !== null ? view.unitId : undefined,
   }
 })
+
+const browsePortrait = (): void => {
+  const target = portraitPicker.value
+  portraitPicker.value = null
+  if (target) heroPicker.value = { index: target.index, toggle: target.opener }
+}
 
 const setPortraitUnit = (unitId: number | null): void => {
   const target = portraitPicker.value
@@ -345,8 +382,8 @@ const tileBoxes = (): HTMLInputElement[] => [
               role="button"
               tabindex="0"
               :aria-label="i18n.t('app.import-tile', { tile: tile.hexId })"
-              @click.stop="clickShotTile(tile.hexId, $event)"
-              @keydown.enter.prevent="clickShotTile(tile.hexId, $event)"
+              @click="clickShotTile(tile.hexId, $event)"
+              @keydown="clickOnKey"
               @mouseenter="hoveredTile = { side: tile.side, hexId: tile.hexId }"
               @mouseleave="hoveredTile = null"
             />
@@ -377,9 +414,8 @@ const tileBoxes = (): HTMLInputElement[] => [
               role="button"
               tabindex="0"
               :aria-label="unitName(units.assignments[ring.index]?.unitId ?? null)"
-              data-board-popup-opener
-              @click.stop="clickPortrait(ring.index, $event)"
-              @keydown.enter.prevent="clickPortrait(ring.index, $event)"
+              @click="clickPortrait(ring.index, $event)"
+              @keydown="clickOnKey"
               @mouseenter="hovered = ring.index"
               @mouseleave="hovered = null"
               @focus="hovered = ring.index"
@@ -416,20 +452,26 @@ const tileBoxes = (): HTMLInputElement[] => [
           </svg>
           <TeamImportTilePicker
             v-if="tilePicker"
+            :key="tilePicker.hexId"
             :picker="tilePicker"
             :items="pickerItems"
             :picked-here
             @pick="pickTile"
+            @close="tilePicker = null"
           />
           <TeamImportTilePicker
             v-if="portraitPicker && portraitChoices"
+            :key="portraitPicker.index"
             :picker="portraitPicker"
             :items="portraitChoices.items"
             :picked-here="portraitChoices.view.unitId"
             :confirm="portraitChoices.confirm"
             clear-label="app.import-none"
+            :any-hero="units.anyHero"
             @pick="setPortraitUnit"
+            @browse="browsePortrait"
             @confirm="setPortraitUnit(portraitChoices.view.unitId)"
+            @close="portraitPicker = null"
           />
         </div>
         <figcaption>{{ i18n.t('app.import-in-screenshot') }}</figcaption>
@@ -463,7 +505,10 @@ const tileBoxes = (): HTMLInputElement[] => [
             floating
             click-only
             class="unit-pick"
+            :action="units.anyHero ? i18n.t('app.pick-hero') : undefined"
+            @open="heroPicker = null"
             @select="pickUnit(view.index, $event)"
+            @action="browseHeroes(view.index)"
           />
         </template>
         <template #meta>
@@ -514,6 +559,15 @@ const tileBoxes = (): HTMLInputElement[] => [
       </template>
     </ImportCellGrid>
     <p v-if="typeError" class="type-error" role="alert">{{ typeError }}</p>
+    <ImportHeroPicker
+      v-if="heroPicker"
+      :key="heroPicker.index"
+      :toggle="heroPicker.toggle"
+      :candidates="heroCandidates"
+      :removable="false"
+      @pick="setHero"
+      @close="heroPicker = null"
+    />
   </div>
 </template>
 

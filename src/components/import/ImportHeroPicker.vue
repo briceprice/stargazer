@@ -16,7 +16,8 @@ import { useGameDataStore } from '@/stores/gameData'
 import { useI18nStore } from '@/stores/i18n'
 
 const { candidates } = defineProps<{
-  position: { x: number; y: number }
+  // The control that opened the picker, which it opens under.
+  toggle: Element
   candidates: readonly HeroCandidate[]
   removable: boolean
 }>()
@@ -38,17 +39,13 @@ const pinned = computed(() =>
 </script>
 
 <template>
-  <!-- Outside the modal's container, so its clicks and Escape are stopped
-       here rather than reaching the modal's own close listeners on document. -->
   <Teleport to="body">
     <SelectionPopup
       :label="i18n.t('app.pick-hero')"
-      :position
+      :toggle
       over-modal
       keep-on-leave
       @close="emit('close')"
-      @click.stop
-      @keydown.esc.stop="emit('close')"
     >
       <CharacterSelectionPalette
         :characters="heroes"

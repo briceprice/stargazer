@@ -13,7 +13,7 @@ const props = defineProps<{
   artifacts: readonly ArtifactType[]
 }>()
 
-const { fillOrder, targetArtifactTeam, targetArtifactGridId, clearArtifactTarget, artifactStore } =
+const { placeOrder, targetArtifactTeam, targetArtifactGridId, clearArtifactTarget, artifactStore } =
   useSelectionState()
 const grids = useGrids()
 const i18n = useI18nStore()
@@ -57,7 +57,7 @@ const handleArtifactClick = (artifact: ArtifactType) => {
     grids.removeArtifactFromAnyBoard(artifact.id, placed)
     return
   }
-  const target = fillOrder.find((team) => slotArtifactId(team) === null)
+  const target = placeOrder.value.find((team) => slotArtifactId(team) === null)
   if (target !== undefined) artifactStore.placeArtifact(artifact.id, target)
 }
 
@@ -95,6 +95,7 @@ const seasonLabel = (season: number): string =>
           <ArtifactIcon
             :artifact
             :dimmed="isDimmed(artifact.id)"
+            :pressed="placedTeam(artifact.id) !== null"
             inspectable
             @artifact-click="handleArtifactClick"
           />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watchEffect } from 'vue'
+import { computed, ref, useId, watchEffect } from 'vue'
 
 import BuffTileMarks from './BuffTileMarks.vue'
 import TileBevel from './TileBevel.vue'
@@ -12,17 +12,21 @@ import { useGridContext } from '@/composables/useGridContext'
 import type { PlacementTip } from '@/composables/usePlacementTips'
 import { useSelectionState } from '@/composables/useSelectionState'
 import { useSkillOutlines } from '@/composables/useSkillOutlines'
+import { useUnitLabels } from '@/composables/useUnitLabels'
 import { hasCharacter } from '@/lib/characters/character'
 import type { Hex } from '@/lib/hex'
 import { BASE_HEX_RADIUS, BOARD_SIZE, insetPolygon, toPoints, type Point } from '@/lib/layout'
-import { State } from '@/lib/types/state'
+import { getTeamFromTileState, State } from '@/lib/types/state'
 import { useGrids } from '@/stores/grids'
 import { useMapEditorStore } from '@/stores/mapEditor'
+import { clickOnKey } from '@/utils/keyboard'
 import {
   compareWallDrawOrder,
   getTileFillColor,
   getTileStrokeColor,
   getWallStrokeColor,
+  insetPoints,
+  OUTLINE_INSET,
 } from '@/utils/tileStateFormatting'
 
 interface Props {
@@ -77,19 +81,19 @@ const grids = useGrids()
 const arrowStyle = useArrowStyle()
 const outlines = useSkillOutlines()
 const mapEditorStore = useMapEditorStore()
+const { unitName, placeLabel } = useUnitLabels()
 
 // Mobile: the tile tapped to target placement (highlighted until a hero fills it).
 // Board-qualified so only this board's tapped tile lights up, not the same hex id
 // on every 5 v 5 board.
-const { targetHexId, targetGridId, liftedHexId, liftedGridId } = useSelectionState()
+const { targetHexId, targetGridId, liftedHexId, liftedGridId, clearLiftedHex } = useSelectionState()
 
 // Non-drag hover; drag hover is the shared hoveredHexId.
 const hoveredHex = ref<number | null>(null)
 
-// Map editor drag-to-paint: holding the mouse button paints every hex it
-// crosses, each once per drag session.
+// Map editor drag-to-paint: a press with the main button on the board paints
+// the tile under it and every tile it crosses until it ends.
 const isMapEditorDragging = ref(false)
-const paintedHexes = ref(new Set<number>())
 
 const textTransform = (hex: Hex) => {
   const pos = ctx.layout.hexToPixel(hex)
@@ -135,19 +139,7 @@ const scaledStrokeWidth = computed(() => {
   return Math.max(1, BASE_STROKE_WIDTH * scale)
 })
 
-// Inside the tile's border and bevel, which would hide the dashes.
-const OUTLINE_SCALE = 0.75
-
-const scaledCorners = (hexId: number, scale = 1): Point[] => {
-  const hex = ctx.grid.getHexById(hexId)
-  const center = ctx.layout.hexToPixel(hex)
-  return ctx.layout.polygonCorners(hex).map((p) => ({
-    x: center.x + (p.x - center.x) * scale,
-    y: center.y + (p.y - center.y) * scale,
-  }))
-}
-
-const cornerPoints = (hexId: number, scale = 1): string => toPoints(scaledCorners(hexId, scale))
+const cornersOf = (hexId: number): Point[] => ctx.layout.polygonCorners(ctx.grid.getHexById(hexId))
 
 const rulesMarks = computed(() => {
   const rules = props.rules
@@ -160,12 +152,12 @@ const rulesMarks = computed(() => {
     ].map(({ hexId, better }) => ({
       hexId,
       better,
-      tile: cornerPoints(hexId),
-      inner: cornerPoints(hexId, OUTLINE_SCALE),
+      tile: toPoints(cornersOf(hexId)),
+      inner: insetPoints(cornersOf(hexId), OUTLINE_INSET),
     })),
     // A focus ring comes last, so it keeps an edge it shares with an amber one.
     rings: [...[...rules.named].filter((hexId) => !rules.own.has(hexId)), ...rules.own].map(
-      (hexId) => ({ hexId, focus: rules.own.has(hexId), points: cornerPoints(hexId) }),
+      (hexId) => ({ hexId, focus: rules.own.has(hexId), points: toPoints(cornersOf(hexId)) }),
     ),
     dash: `${5 * scale} ${4 * scale}`,
     outline: 2.4 * scale,
@@ -205,18 +197,19 @@ watchEffect(() => {
   }
 })
 
-const handleHexMouseEnter = (hex: Hex) => {
+const handleHexMouseEnter = (event: MouseEvent, hex: Hex) => {
   if (!blockHover.value) {
     hoveredHex.value = hex.getId()
   }
 
-  if (props.isMapEditorMode && isMapEditorDragging.value) {
-    const hexId = hex.getId()
-    if (!paintedHexes.value.has(hexId)) {
-      mapEditorStore.paint(hexId)
-      paintedHexes.value.add(hexId)
-    }
+  // `buttons` also ends a stroke whose release the board never saw.
+  if (props.isMapEditorMode && isMapEditorDragging.value && event.buttons & 1) {
+    mapEditorStore.paint(hex.getId())
   }
+}
+
+const handleHexMouseDown = (event: MouseEvent, hex: Hex) => {
+  if (props.isMapEditorMode && event.button === 0) mapEditorStore.paint(hex.getId())
 }
 
 const handleHexMouseLeave = (hex: Hex) => {
@@ -226,7 +219,7 @@ const handleHexMouseLeave = (hex: Hex) => {
 }
 
 const handleTileEnter = (event: MouseEvent, hex: Hex) => {
-  if (!props.readonly) handleHexMouseEnter(hex)
+  if (!props.readonly) handleHexMouseEnter(event, hex)
   emit('tileEnter', event, hex.getId())
 }
 
@@ -235,24 +228,13 @@ const handleTileLeave = (hex: Hex) => {
   emit('tileLeave')
 }
 
-const handleMapEditorMouseDown = () => {
-  if (props.isMapEditorMode) {
-    isMapEditorDragging.value = true
-    paintedHexes.value.clear()
-  }
+const handleMapEditorMouseDown = (event: MouseEvent) => {
+  isMapEditorDragging.value = props.isMapEditorMode && event.button === 0
 }
 
 const handleMapEditorMouseUp = () => {
-  if (props.isMapEditorMode) {
-    isMapEditorDragging.value = false
-    paintedHexes.value.clear()
-  }
-}
-
-onBeforeUnmount(() => {
   isMapEditorDragging.value = false
-  paintedHexes.value.clear()
-})
+}
 
 // Hybrid drag detection: the tile's own SVG events plus the provider's
 // position-based detection, which still sees the hex when a character
@@ -314,7 +296,29 @@ const getHexDropClass = (hex: Hex) => {
     'invalid-drop': isDragHover && !validDropZone,
     hover: hoveredHex.value === hexId,
     targeted: targetHexId.value === hexId && targetGridId.value === ctx.id,
-    lifted: liftedHexId.value === hexId && liftedGridId.value === ctx.id,
+    lifted: isLifted(hexId),
+  }
+}
+
+const isLifted = (hexId: number): boolean =>
+  liftedHexId.value === hexId && liftedGridId.value === ctx.id
+
+// A deployment tile is one stop for the Tab key, with a unit on it or not, so
+// the focus stays where it is as units come and go. The portrait over it takes
+// none, and a key press here is one on the unit (GridManager).
+const tileButton = (hex: Hex) => {
+  if (props.readonly || props.isMapEditorMode) return undefined
+  const { state, characterId } = ctx.grid.getTile(hex)
+  const team = getTeamFromTileState(state)
+  if (team === null) return undefined
+  const tile = hex.getId()
+  const occupied = characterId !== undefined
+  return {
+    role: 'button',
+    tabindex: 0,
+    'aria-label': placeLabel({ name: occupied ? unitName(characterId) : undefined, tile, team }),
+    'aria-pressed': occupied ? isLifted(tile) : undefined,
+    onKeydown: clickOnKey,
   }
 }
 
@@ -432,6 +436,7 @@ defineExpose({ svgEl, unitEnter, unitLeave })
     @mousedown="handleMapEditorMouseDown"
     @mouseup="handleMapEditorMouseUp"
     @mouseleave="handleMapEditorMouseUp"
+    @keydown.esc="clearLiftedHex"
   >
     <defs>
       <TileHatchPatterns :id="hatchId" :hex-size="ctx.layout.size.x" board />
@@ -550,7 +555,9 @@ defineExpose({ svgEl, unitEnter, unitLeave })
             fill="transparent"
             stroke="transparent"
             stroke-width="0"
+            v-bind="tileButton(hex)"
             @click="!readonly && emit('hexClick', hex, $event)"
+            @mousedown="handleHexMouseDown($event, hex)"
             @mouseenter="handleTileEnter($event, hex)"
             @mouseleave="handleTileLeave(hex)"
             @dragover="!readonly && handleHexDragOver($event, hex)"
@@ -662,6 +669,7 @@ defineExpose({ svgEl, unitEnter, unitLeave })
     stroke-width 0.2s ease;
 }
 
+.grid-event-layer polygon:focus-visible,
 .grid-event-layer.drop-target.drag-hover polygon,
 .grid-event-layer.drop-target:not(.drag-hover).hover polygon {
   fill: var(--tile-highlight-fill);
@@ -683,7 +691,9 @@ defineExpose({ svgEl, unitEnter, unitLeave })
   filter: var(--invalid-drop-glow);
 }
 
+.grid-event-layer polygon:focus-visible,
 .grid-event-layer.drop-target:not(.drag-hover).hover polygon {
+  outline: none;
   stroke: var(--tile-highlight-stroke);
 }
 

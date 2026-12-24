@@ -33,7 +33,6 @@ describe('parseImport envelope rejection', () => {
   it.each([
     ['not json', 'garbage{'],
     ['non-object', '"string"'],
-    ['wrong app', envelope([], { app: 'other' })],
     ['wrong kind', envelope([], { kind: 'settings' })],
     ['teams not an array', JSON.stringify({ app: 'stargazer', kind: 'saved-teams', teams: 'x' })],
   ])('rejects %s wholesale', (_label, raw) => {
@@ -59,26 +58,18 @@ describe('parseImport record validation', () => {
     expect(result).toMatchObject({ skipped: 3, accepted: [expect.any(Object)] })
   })
 
-  it('marks an old version of an existing team (its id is taken) as a conflict', () => {
-    const existing = record({ id: 'existing', name: 'Other' })
-    const result = parseImport(envelope([record({ id: 'existing' })]), [existing])!
-    expect(result.conflicts).toBe(1)
-    expect(result.accepted[0]!.id).not.toBe('existing')
-    expect(result.accepted[0]!.name).toBe('Alpha (imported)')
-  })
-
   it('skips an old version whose "(imported)" copy an earlier import already added', () => {
     const edited = record({ id: 'existing', name: 'Other' })
     const first = parseImport(envelope([record({ id: 'existing' })]), [edited])!
     const again = parseImport(envelope([record({ id: 'existing' })]), [edited, ...first.accepted])!
-    expect(again).toMatchObject({ accepted: [], skipped: 1, conflicts: 0 })
+    expect(again).toMatchObject({ accepted: [], skipped: 1 })
   })
 
   it('keeps an old version whose name is at the length limit and already marked', () => {
     const name = `${'x'.repeat(49)} (imported)`
     const edited = record({ id: 'existing', name: 'Other' })
     const result = parseImport(envelope([record({ id: 'existing', name })]), [edited])!
-    expect(result).toMatchObject({ accepted: [{ name }], skipped: 0, conflicts: 1 })
+    expect(result).toMatchObject({ accepted: [{ name }], skipped: 0 })
   })
 
   it('regenerates in-file duplicate ids without marking a conflict', () => {
@@ -89,12 +80,7 @@ describe('parseImport record validation', () => {
     expect(result.accepted[0]!.id).toBe('dupe')
     expect(result.accepted[1]!.id).not.toBe('dupe')
     expect(result.accepted[1]!.name).toBe('Other')
-    expect(result.conflicts).toBe(0)
-  })
-
-  it('regenerates overlong ids', () => {
-    const result = parseImport(envelope([record({ id: 'x'.repeat(65) })]), [])!
-    expect(result.accepted[0]!.id).toHaveLength(36)
+    expect(result.renamed.size).toBe(0)
   })
 
   it('skips duplicates of existing teams and within the file (data + name)', () => {

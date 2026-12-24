@@ -53,14 +53,15 @@ afterEach(() => {
 })
 
 describe('learning from corrections', () => {
+  const learnedIds = (storage: ReadonlyMap<string, string>): number[] =>
+    readLearnedIcons(JSON.parse(storage.get('stargazer.import.learned') ?? 'null')).map(
+      (i) => i.characterId,
+    )
+
   it('teaches an unsure cell, replaces the lesson on a second pick, and takes it back', () => {
     vi.stubEnv('SSR', false)
     const { storage } = stubLocalStorage()
     const api = hold()
-    const learnedIds = (): number[] =>
-      readLearnedIcons(JSON.parse(storage.get('stargazer.import.learned') ?? 'null')).map(
-        (i) => i.characterId,
-      )
     const sample = shot()
     const cell = sample.reading!.sides[1][0]!
     cell.sure = false
@@ -69,12 +70,28 @@ describe('learning from corrections', () => {
     cell.descriptor = new Float32Array(DESCRIPTOR_LENGTH).fill(0.02)
     api.shots.value = [sample]
     api.setHero('sample', 1, 0, 7)
-    expect(learnedIds()).toEqual([7])
+    expect(learnedIds(storage)).toEqual([7])
     api.setHero('sample', 1, 0, 9)
-    expect(learnedIds()).toEqual([9])
+    expect(learnedIds(storage)).toEqual([9])
     api.setHero('sample', 1, 0, 5)
-    expect(learnedIds()).toEqual([])
+    expect(learnedIds(storage)).toEqual([])
     expect(api.learnedCount.value).toBe(0)
+  })
+
+  it('replaces the lesson a sure card was read by, on every pick', () => {
+    vi.stubEnv('SSR', false)
+    const { storage } = stubLocalStorage()
+    const api = hold()
+    const sample = shot()
+    const cell = sample.reading!.sides[1][0]!
+    cell.candidates = [{ characterId: 7, score: 1, learned: true, costume: false }]
+    cell.descriptor = new Float32Array(DESCRIPTOR_LENGTH).fill(0.02)
+    api.shots.value = [sample]
+    api.setHero('sample', 1, 0, 5)
+    expect(learnedIds(storage)).toEqual([5])
+    // The card's own reading, so the pick puts back what the first one changed.
+    api.setHero('sample', 1, 0, 7)
+    expect(learnedIds(storage)).toEqual([7])
   })
 
   it('never teaches a sure cell or one whose frame match was doubtful', () => {
@@ -278,6 +295,22 @@ describe('replay tile picks', () => {
     }
     api.shots.value = [shot(), { ...shot(), id: 'frame', kind: 'replay', reading }]
     expect(api.plan.value.issues.some((issue) => issue.kind === 'unmapped')).toBe(false)
+  })
+})
+
+describe('the saved record names', () => {
+  // A stored default would keep naming this season once the next one starts.
+  it('hold a prefix only when it is not the default one', () => {
+    vi.stubEnv('SSR', false)
+    const { storage } = stubLocalStorage()
+    const api = hold()
+    const saved = (): unknown => JSON.parse(storage.get('stargazer.import.names')!)
+    api.names.left = 'A'
+    api.saveNames()
+    expect(saved()).toEqual({ left: 'A', right: '' })
+    api.names.prefix = 'Cup'
+    api.saveNames()
+    expect(saved()).toEqual({ prefix: 'Cup', left: 'A', right: '' })
   })
 })
 

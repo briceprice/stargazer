@@ -28,13 +28,14 @@ import {
   duelItemName,
   equipmentTierLabel,
 } from '@/utils/duelCatalog'
+import { clickOnKey } from '@/utils/keyboard'
 import { tierBackdrop } from '@/utils/tierBackdrop'
 
 const { kind } = defineProps<{ kind: HonorDuelItem['kind'] }>()
 
 const i18n = useI18nStore()
 const grids = useGrids()
-const { fillOrder } = useSelectionState()
+const { fillOrder, placeOrder } = useSelectionState()
 const { inspect } = useInspect()
 const pieceDrag = useDuelPieceDrag()
 
@@ -57,7 +58,13 @@ const { pressing, start: startHold, onContextMenu } = useLongPress<HonorDuelItem
 
 const handleClick = (item: HonorDuelItem): void => {
   if (board.value && item.kind === 'artifact')
-    toggleDuelArtifact(board.value, item.item.id, fillOrder, (id) => !!duelArtifactById(id))
+    toggleDuelArtifact(
+      board.value,
+      item.item.id,
+      fillOrder,
+      placeOrder.value,
+      (id) => !!duelArtifactById(id),
+    )
   else open(item)
 }
 
@@ -130,7 +137,7 @@ const groups = computed(() => {
           role="button"
           tabindex="0"
           @click="handleClick(item)"
-          @keydown.enter.space.prevent="!$event.repeat && handleClick(item)"
+          @keydown="clickOnKey"
           @pointerdown="startHold($event, item)"
           @contextmenu="onContextMenu($event, item)"
           @mouseenter="onMouseEnter($event, item)"

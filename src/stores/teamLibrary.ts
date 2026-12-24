@@ -45,8 +45,15 @@ export const useTeamLibrary = defineStore('teamLibrary', () => {
 
   const count = computed(() => teams.value.length)
 
-  const get = (id: string | null): SavedTeam | undefined =>
-    id === null ? undefined : teams.value.find((team) => team.id === id)
+  // Ids of teams that gave way in a sync to the same team on Drive, each with
+  // the id it goes on under.
+  const joined = new Map<string, string>()
+
+  const get = (id: string | null): SavedTeam | undefined => {
+    if (id === null) return undefined
+    const byId = (wanted: string | undefined) => teams.value.find((team) => team.id === wanted)
+    return byId(id) ?? byId(joined.get(id))
+  }
 
   // Mutations and the full export start from the stored blob, so a second
   // tab's writes survive a change and reach a backup.
@@ -150,16 +157,24 @@ export const useTeamLibrary = defineStore('teamLibrary', () => {
 
   // Drive sync's one way in (lib/sync/run): the merge runs on the stored
   // records, and the records of a `merged` outcome replace them. Any other
-  // outcome leaves storage as it is.
+  // outcome leaves storage as it is. Boards still tied to a team that gave way
+  // to Drive's copy of it find that copy through `get`.
   const applySync = (
     merge: (current: readonly SavedTeam[], unreadable: boolean) => MergeOutcome<SavedTeam>,
   ): MergeOutcome<SavedTeam> => {
     const outcome = merge(stored(), unreadable)
     if (outcome.status !== 'merged') return outcome
+    for (const [from, to] of outcome.joined) joined.set(from, to)
     persisted.value = writeLibrary(outcome.records)
     teams.value = outcome.records
     if (persisted.value) unreadable = false
     return outcome
+  }
+
+  // Another tab's sync has just written the stored list, so a value this tab
+  // found missing earlier no longer says anything about it.
+  const syncedElsewhere = (): void => {
+    unreadable = false
   }
 
   return {
@@ -176,5 +191,6 @@ export const useTeamLibrary = defineStore('teamLibrary', () => {
     exportTeams,
     importTeams,
     applySync,
+    syncedElsewhere,
   }
 })
