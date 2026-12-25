@@ -49,7 +49,7 @@ Place, move, swap and remove run their tile changes and skill hooks inside `exec
 
 ### Lookups
 
-A skill that needs data-store facts reads them from `ctx.lookups`, never from the store. `SkillLookups` (`factionOf`, `classOf`, `seasonalTargeting`) is injected into each `SkillManager` by its board (`UNIT_LOOKUPS` in `src/lib/characters/unitData.ts`), so a test can supply hero facts of its own.
+A skill that needs data-store facts reads them from `ctx.lookups`, never from the store. `SkillLookups` (`factionOf`, `classOf`, `isMelee`, `seasonalTargeting`) is injected into each `SkillManager` by its board (`UNIT_LOOKUPS` in `src/lib/characters/unitData.ts`), so a test can supply hero facts of its own.
 
 `seasonalTargeting` reports whether a phantimal's data file sets `"targeting": true`, which gates its Spirit Mark ([Seasonal Content](./SEASONAL.md#spirit-marks-and-the-targeting-switch)).
 
@@ -147,7 +147,7 @@ The drawer wraps the same hero list component in three elements that only take s
 
 ### Skill text
 
-Skill text comes from the data pack, one folder per language. `SKILL_LOCALES` is the one list of text languages, and the build stops while the pack lacks one's folder.
+Skill text comes from the data pack, one folder per language. `SKILL_LOCALES` is the one list of text languages, and the build stops while the pack lacks one's folder. The type check fails while a [skill note](#commentary-snippets) lacks its words in one of them.
 
 Each hero's file, named by its slug, stores the localized name in `_hero.name` and entries for the hero's slots in `SLOT_ORDER`. A slot has a name `n`, descriptions `d` where `d[i]` is level i+1, and optional EX refinement tiers `r`. `SLOT_ORDER` also defines render order and the slots commentary can fill.
 
@@ -256,7 +256,29 @@ Descriptions are extracted at build time from the first two paragraphs with the 
 
 ### Commentary snippets
 
-Optional commentary lives at `src/content/skill/<slug>/<HeroNameCamelCase>.<lang>.vue`, with one file per app locale. The text locale wins when it is an app locale, then chrome, then English. A file's root is `SkillSnippets` and its named slots are the hero's skill slots. `SkillSections` renders the file under each skill section with that section's slot named in `only`, so a note sits in the pre-rendered page beside the skill it explains. Text that several notes share is a rule in `src/content/rule/`, whose root is a `SkillRule`; a note imports it and shows it as a closed part. A long note is a `collapsed` `SkillSnippet`: it shows as its title alone and opens in place, and its text is in the page while closed. The skill route's guard warms the file with the text (`src/utils/skillNotes.ts`); the popup fetches it when it opens. The build writes a page's description from the skill text alone, so commentary stays out of it. A skill with Honor Duel content also shows a link to the hero's part of the interactions page, in a note of its own ([Honor Duel](./HONOR_DUEL.md#the-interactions-page)).
+Optional commentary is a pair of files in `src/content/skill/<slug>/`: a layout, `<HeroNameCamelCase>.vue`, and its words, a `.json` of the same name. A words file holds each text once, under a short name for what it says, with every text locale side by side. The languages of a text change together, so an edit that leaves one behind is easy to see, and a missing language or a misspelled name fails the type check (`useNoteWords`). `npm run notes` prints where a translation's numbers, names or bold opening words differ from the English. A pair of `**` round the opening words of a text makes them bold, drawn by `NoteText`; a text holds no other markup. A layout that shows only shared words has no words file. Notes show in the text locale, like the text beside them.
+
+A layout's root is `SkillSnippets` and its named slots are the hero's skill slots. `SkillSections` renders the layout under each skill section with that section's slot named in `only`, so a note sits in the pre-rendered page beside the skill it explains. A long note is a `collapsed` `SkillSnippet`: it shows as its title alone and opens in place, and its text is in the page while closed. The skill route's guard warms the notes with the text (`src/utils/skillNotes.ts`); the popup fetches them when it opens. The build writes a page's description from the skill text alone, so commentary stays out of it. A skill with Honor Duel content also shows a link to the hero's part of the interactions page, in a note of its own ([Honor Duel](./HONOR_DUEL.md#the-interactions-page)).
+
+What several notes share is in `src/content/rule/`. `shared.json` holds the titles and sentences that any layout can use by name beside its own. A longer explanation is a rule, a layout and words of its own whose root is a `SkillRule`; a note imports it and shows it as a closed part.
+
+A note's words never come from `src/locales/`, which holds the site's own labels. A title that is also a mechanic tag is therefore in both places, and the two may differ, since one heads a text and the other labels a filter. The rule on symmetrical tiles repeats the Glossary's sentence, and those two must match, which `tests/unit/locales.test.ts` checks.
+
+### Words in a note's translations
+
+Names of heroes, skills, states and stats are always the game's own, read from the skill text of that language (`src/pack/text/skill/<lang>/`). When the game's text for a skill uses a word of its own, a note on that skill uses it too: Galahad's hold is 禁錮 in Traditional Chinese, although the state is 定身 elsewhere. Every other word is the one the existing notes use, so that the same thing has the same name on every page. A search of the words files for the English word shows its translations beside it.
+
+The skill text has no words for these, so they are the site's choice in every language: tile numbers, rings, the 180° rotation, the drawings, the maps, the attacking and defending team, a teammate as apart from an ally, the frontline, the first action, the level of a skill, the Dimensional faction, and the artifact a team carries. Outside Chinese, Japanese and Korean, that artifact shares its word with the Honor Duel one, as in English.
+
+In the languages beyond the site's, a skill name stands in quotation marks: 「…」 in Traditional Chinese, «…» in Russian and Spanish, « … » in French, „…“ in German, „…” in Polish, "…" in Portuguese, Turkish and Thai. In Italian, Indonesian and Vietnamese it stands without any. In a language that changes the ends of words, the skill name keeps its dictionary form («Первый удар» Сильвины).
+
+A translation has to say what the English says by itself:
+
+- Where a language has no plural, a text about any one of several tiles says so (任一格 in Traditional Chinese).
+- The back of the formation is written out where the short word would mean behind that hero (в задних рядах построения in Russian).
+- A pronoun that could mean two heroes gives way to the name (l'objectif de Ravian in French).
+- Inalcanzable, the game's Spanish for a unit that can't be targeted, also means out of reach, so a note that depends on it adds (no se puede elegir como objetivo).
+- The game's Vietnamese for frontmost and rearmost reads as in the nearest upper row and in the farthest back row, so the notes use words of their own (đứng trước cùng, đứng sau cùng).
 
 ### Search
 

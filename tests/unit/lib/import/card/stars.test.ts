@@ -49,6 +49,21 @@ describe('readStars', () => {
     expect(readStars(...args(f))).toMatchObject({ family: 'white', level: 4, sure: true })
   })
 
+  // Guards the bug where a purple row under a bright frame, whose stars touch and hold
+  // white pixels in the two middle ones alone, read as a row of two.
+  it('reads a purple row with a little white in its middle stars as R1', () => {
+    const f = frameWithStars(6, [180, 140, 245])
+    const centre = f.box.x + f.box.w / 2 - ROW.left
+    const top = f.box.y + Math.round(f.box.h / 2) - ROW.above
+    for (const gap of [-2, -1, 0, 1, 2])
+      fillRect(f.shot, Math.round(centre + gap * ROW.pitch) - 1, top + 3, 3, 2, [150, 115, 205])
+    for (const star of [-0.5, 0.5])
+      fillRect(f.shot, Math.round(centre + star * ROW.pitch) - 1, top + 2, 3, 3, [250, 250, 255])
+    for (const y of [top - 4, top + 8]) fillRect(f.shot, f.box.x, y, f.box.w, 3, [250, 250, 250])
+    expect(countStars(...args(f))).toMatchObject({ stars: 2, notFull: true })
+    expect(readStars(...args(f))).toMatchObject({ family: 'purple', level: 1, sure: true })
+  })
+
   // A gold frame arc or pink headwear over a white row's outer stars makes the row
   // lean warm, but its inner stars stay blue, as no rainbow star is.
   it('reads a white row with warm outer stars as R0', () => {
@@ -56,9 +71,26 @@ describe('readStars', () => {
     const arc: Rgb = [250, 225, 150]
     const pink: Rgb = [250, 200, 245]
     for (const tint of [arc, pink])
-      expect(
-        readStars(...args(frameWithStars(6, [tint, white, white, white, white, tint]))),
-      ).toMatchObject({ family: 'white', level: 0, sure: true })
+      expect(readStars(...args(withTintedEnds(white, tint)))).toMatchObject({
+        family: 'white',
+        level: 0,
+        sure: true,
+      })
+  })
+
+  // Found on hero lists: a row of four under a frame's gold arcs, as bright as stars
+  // where a full row ends, read as a sure R0.
+  it('is not sure of six stars when the two ends hold no white', () => {
+    const white: Rgb = [200, 225, 250]
+    const arc: Rgb = [250, 225, 150]
+    expect(
+      readStars(...args(frameWithStars(6, [arc, white, white, white, white, arc]))),
+    ).toMatchObject({ level: -2, sure: false })
+    // The same row with its stars warmed by a poor capture read as a sure R4.
+    const warm: Rgb = [245, 244, 240]
+    expect(readStars(...args(frameWithStars(6, [arc, warm, warm, warm, warm, arc])))).toMatchObject(
+      { level: -2, sure: false },
+    )
   })
 
   // On a small, heavily compressed copy of a result card an R0 row's blue fades to
@@ -77,6 +109,16 @@ describe('readStars', () => {
       level: 4,
       sure: false,
     })
+  })
+
+  // Found on copies of result cards 600 pixels wide: heavier compression ran warm colours
+  // into most of an R0 row's stars, not all, and the row read as a sure R4.
+  it('is not sure of R4 for a row without pink whose stars are not all warm', () => {
+    const warm: Rgb = [250, 246, 236]
+    const cool: Rgb = [238, 240, 244]
+    expect(
+      readStars(...args(frameWithStars(6, [cool, warm, warm, warm, warm, cool]))),
+    ).toMatchObject({ level: 4, sure: false })
   })
 
   // Found on result cards whose star row was looked for a pixel or two off its place:
@@ -106,9 +148,10 @@ describe('readStars', () => {
     const white: Rgb = [200, 225, 250]
     const purple: Rgb = [200, 150, 245]
     const pink: Rgb = [250, 200, 245]
-    expect(
-      readStars(...args(frameWithStars(6, [purple, white, white, white, white, purple]))),
-    ).toMatchObject({ level: 0, sure: false })
+    expect(readStars(...args(withTintedEnds(white, purple)))).toMatchObject({
+      level: 0,
+      sure: false,
+    })
     // An R1 row with pink over its lower stars, about 30% purple.
     const f = frameWithStars(6, purple)
     const top = f.box.y + Math.round(f.box.h / 2) - ROW.above + 1
@@ -229,6 +272,18 @@ describe('readStars', () => {
     expect(readStars(...args(f))).toMatchObject({ level: -2, sure: false })
   })
 
+  // Found on a compressed hero list: pale art beyond a row of four hid that its outer
+  // stars stand out, and the row read as a sure row of two.
+  it('leaves a count of two in doubt when whole stars stand beside it', () => {
+    const white: Rgb = [225, 240, 250]
+    const f = frameWithStars(4, white)
+    const centre = f.box.x + f.box.w / 2 - ROW.left
+    const top = f.box.y + Math.round(f.box.h / 2) - ROW.above
+    for (const side of [-2, 2])
+      fillRect(f.shot, Math.round(centre + side * ROW.pitch) - 1, top - 1, 3, 9, white)
+    expect(countStars(...args(f))).toMatchObject({ stars: 2, sure: false })
+  })
+
   // Found on a roster card: a row of two read as a sure row of six. Bright warm art
   // lit every place of a full row, and pale art stood out at one place beside the
   // stars, which left the count's number in doubt but not that the row is short.
@@ -315,6 +370,19 @@ describe('readStars', () => {
     expect(readStars(...args(f))).toMatchObject({ full: false, level: -4 })
   })
 })
+
+// A full row whose end stars keep a white middle under a tint that covers their places.
+const withTintedEnds = (colour: Rgb, tint: Rgb): ReturnType<typeof frameWithStars> => {
+  const f = frameWithStars(6, colour)
+  const centre = f.box.x + f.box.w / 2 - ROW.left
+  const top = f.box.y + Math.round(f.box.h / 2) - ROW.above
+  for (const side of [-2.5, 2.5]) {
+    const x = Math.round(centre + side * ROW.pitch)
+    fillRect(f.shot, x - 3, top, 7, 7, tint)
+    fillRect(f.shot, x - 1, top + 2, 3, 3, colour)
+  }
+  return f
+}
 
 // The shot as a copy of 30% of its size shows it, enlarged again.
 const blurred = (shot: RgbaImage): RgbaImage => {

@@ -1,0 +1,38 @@
+{
+  "ally-team": {
+    "en": "**Ally Team Talene:** Scans ally positions starting from the frontmost row, from left to right (highest tile ID to lowest), targeting the first teammate found.",
+    "ja": "**味方チームのタレン：**味方サイドを最も前の横列から順に、左から右へ（マス番号が大きい方から小さい方へ）調べ、最初に見つかった同じチームのユニットを対象にします。",
+    "ko": "**아군 진영 탈렌:** 아군의 위치를 가장 앞 행부터 왼쪽에서 오른쪽으로(타일 번호가 큰 타일에서 작은 타일 순으로) 살펴보고, 처음 발견한 같은 팀 영웅을 대상으로 삼습니다.",
+    "zh": "**友方塔琳：**从最前排开始扫描友方位置，从左到右（格子ID从大到小），锁定找到的第一个队友。",
+    "zh-tw": "**我方塔琳：**從最前方的行開始掃描我方位置，由左至右（格子編號由最大到最小），選擇第一個找到的隊友。",
+    "ru": "**Талена в вашей команде:** просматривает позиции вашей команды, начиная с самого переднего ряда, слева направо (от наибольшего номера клетки к наименьшему), и выбирает целью первого найденного союзника.",
+    "fr": "**Talene de l'équipe alliée :** parcourt les positions alliées à partir de la rangée la plus en avant, de gauche à droite (du plus grand numéro de case au plus petit), et cible le premier coéquipier trouvé.",
+    "de": "**Talene im verbündeten Team:** Durchsucht die verbündeten Positionen ab der vordersten Reihe, von links nach rechts (von der höchsten Feldnummer zur niedrigsten), und visiert den ersten Verbündeten an, den sie findet.",
+    "es": "**Talene del equipo aliado:** recorre las posiciones aliadas a partir de la fila de más adelante, de izquierda a derecha (del número de casilla mayor al menor), y elige como objetivo al primer compañero de equipo que encuentra.",
+    "pt": "**Talene da equipe aliada:** examina as posições aliadas a partir da fileira mais à frente, da esquerda para a direita (do maior número de espaço ao menor), e escolhe como alvo o primeiro companheiro de equipe que encontra.",
+    "it": "**Talene nella squadra alleata:** esamina le posizioni alleate a partire dalla fila più avanzata, da sinistra a destra (dal numero di casella più alto al più basso), e sceglie come bersaglio il primo compagno di squadra trovato.",
+    "pl": "**Talene w sojuszniczej drużynie:** sprawdza pozycje po stronie sojuszniczej, zaczynając od rzędu najbardziej wysuniętego do przodu, od lewej do prawej (od najwyższego numeru pola do najniższego), i obiera za cel pierwszego znalezionego sojusznika.",
+    "tr": "**Müttefik takımdaki Talene:** Müttefik konumlarını en öndeki sıradan başlayarak soldan sağa (en büyük altıgen numarasından en küçüğüne) tarar ve bulduğu ilk takım arkadaşını hedef alır.",
+    "id": "**Talene Tim Sekutu:** Memindai posisi sekutu mulai dari baris paling depan, dari kiri ke kanan (nomor petak terbesar ke terkecil), dan menargetkan rekan setim pertama yang ditemukan.",
+    "vi": "**Talene phe đồng minh:** Quét các vị trí của phe đồng minh bắt đầu từ hàng trước cùng, từ trái sang phải (từ số hiệu ô lớn nhất đến nhỏ nhất), và nhắm vào đồng đội đầu tiên tìm thấy.",
+    "th": "**ทาลีนในทีมพันธมิตร:** ไล่ดูตำแหน่งของทีมพันธมิตรโดยเริ่มจากแถวหน้าสุด จากซ้ายไปขวา (หมายเลขช่องมากที่สุดไปน้อยที่สุด) และเลือกเพื่อนร่วมทีมคนแรกที่พบเป็นเป้าหมาย"
+  },
+  "enemy-team": {
+    "en": "**Enemy Team Talene:** Scans enemy positions in reverse order, from right to left (lowest tile ID to highest), targeting the first teammate found.",
+    "ja": "**敵チームのタレン：**敵サイドを逆の順番で、右から左へ（マス番号が小さい方から大きい方へ）調べ、最初に見つかった同じチームのユニットを対象にします。",
+    "ko": "**적군 진영 탈렌:** 적군의 위치를 반대 순서로, 오른쪽에서 왼쪽으로(타일 번호가 작은 타일에서 큰 타일 순으로) 살펴보고, 처음 발견한 같은 팀 영웅을 대상으로 삼습니다.",
+    "zh": "**敌方塔琳：**按相反顺序扫描敌方位置，从右到左（格子ID从小到大），锁定找到的第一个队友。",
+    "zh-tw": "**敵方塔琳：**以相反的順序掃描敵方位置，由右至左（格子編號由最小到最大），選擇第一個找到的隊友。",
+    "ru": "**Талена в команде врага:** просматривает позиции врага в обратном порядке, справа налево (от наименьшего номера клетки к наибольшему), и выбирает целью первого найденного союзника.",
+    "fr": "**Talene de l'équipe ennemie :** parcourt les positions ennemies dans l'ordre inverse, de droite à gauche (du plus petit numéro de case au plus grand), et cible le premier coéquipier trouvé.",
+    "de": "**Talene im gegnerischen Team:** Durchsucht die gegnerischen Positionen in umgekehrter Reihenfolge, von rechts nach links (von der niedrigsten Feldnummer zur höchsten), und visiert den ersten Verbündeten an, den sie findet.",
+    "es": "**Talene del equipo enemigo:** recorre las posiciones enemigas en orden inverso, de derecha a izquierda (del número de casilla menor al mayor), y elige como objetivo al primer compañero de equipo que encuentra.",
+    "pt": "**Talene da equipe inimiga:** examina as posições inimigas na ordem inversa, da direita para a esquerda (do menor número de espaço ao maior), e escolhe como alvo o primeiro companheiro de equipe que encontra.",
+    "it": "**Talene nella squadra nemica:** esamina le posizioni nemiche nell'ordine inverso, da destra a sinistra (dal numero di casella più basso al più alto), e sceglie come bersaglio il primo compagno di squadra trovato.",
+    "pl": "**Talene w drużynie wroga:** sprawdza pozycje po stronie wroga w odwrotnej kolejności, od prawej do lewej (od najniższego numeru pola do najwyższego), i obiera za cel pierwszego znalezionego członka swojej drużyny.",
+    "tr": "**Düşman takımdaki Talene:** Düşman konumlarını ters sıralamayla, sağdan sola (en küçük altıgen numarasından en büyüğüne) tarar ve bulduğu ilk takım arkadaşını hedef alır.",
+    "id": "**Talene Tim Musuh:** Memindai posisi musuh dalam urutan terbalik, dari kanan ke kiri (nomor petak terkecil ke terbesar), dan menargetkan rekan setim pertama yang ditemukan.",
+    "vi": "**Talene phe địch:** Quét các vị trí của phe địch theo thứ tự ngược lại, từ phải sang trái (từ số hiệu ô nhỏ nhất đến lớn nhất), và nhắm vào đồng đội đầu tiên tìm thấy.",
+    "th": "**ทาลีนในทีมศัตรู:** ไล่ดูตำแหน่งของทีมศัตรูในลำดับย้อนกลับ จากขวาไปซ้าย (หมายเลขช่องน้อยที่สุดไปมากที่สุด) และเลือกเพื่อนร่วมทีมคนแรกที่พบเป็นเป้าหมาย"
+  }
+}

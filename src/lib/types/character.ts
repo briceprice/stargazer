@@ -11,6 +11,9 @@ export interface CharacterType {
   damage: string
   energy: readonly number[]
   range: number
+  // Set only where range gives the wrong answer (1 is melee, more is ranged): on a
+  // hero who fights otherwise, and false on a faction placeholder.
+  melee?: boolean
   season: number
   tags: CharacterTags
   rules?: readonly Rule[]

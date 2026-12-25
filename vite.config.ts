@@ -28,7 +28,7 @@ import { HIGHLIGHT_RE, splitHighlightToken } from './src/utils/textHighlight.ts'
 // SSG Helpers
 
 // Skill routes derive from the locale dirs: every (language, hero) file on
-// disk gets a route. Optional `<HeroName>.<lang>.vue` snippet files in
+// disk gets a route. The optional `<HeroName>.vue` notes in
 // src/content/skill/ are discovered at runtime via import.meta.glob; they
 // don't gate routing.
 const skillLocaleRoot = fileURLToPath(new URL('./src/pack/text/skill', import.meta.url))
@@ -229,6 +229,13 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {
       output: {
+        // The game gives some Honor Duel items the same picture. Equal files are
+        // built as one, under either name, and the pages and the browser code are
+        // built apart, so a name of their own could differ between the two.
+        assetFileNames: ({ originalFileNames: [source = ''] }) =>
+          /\/images\/hd\/(equipment|artifact)\//.test(source)
+            ? 'assets/duel-item-[hash][extname]'
+            : 'assets/[name]-[hash][extname]',
         // The entry's static imports load on every page, so one file holds
         // them. Split automatically they are dozens of small files, each a
         // request and a preload tag on every page, and pre-render time grows
