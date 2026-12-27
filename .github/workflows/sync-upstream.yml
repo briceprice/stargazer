@@ -1,9 +1,9 @@
 # Keeps this fork in step with tmdict/stargazer (added 12 Dec 2026 at Bryce's request, for the afkj-artefacts trackers).
-# Runs daily and on demand. It only merges upstream's main into this fork's main; nothing is built or run.
+# Runs weekly (Fridays; daily until 27 Dec 2026, Bryce: once a week is enough) and on demand. It only merges upstream's main into this fork's main; nothing is built or run.
 name: Sync from upstream
 on:
   schedule:
-    - cron: '17 3 * * *'   # daily, 11:17 SGT
+    - cron: '17 1 * * 5'   # Fridays 09:17 SGT; GitHub often starts it hours late, still before the 21:23 weekly upkeep
   workflow_dispatch:
 permissions:
   contents: write
