@@ -1,8 +1,8 @@
-/* The placement engine measured against recorded formations, run on your own
+/* The placement engine measured against saved formations, run on your own
  * machine. PLACEMENT_EXPORT names one or more saved-teams exports, or folders
  * of them, joined as a PATH is, and PLACEMENT_OUT the folder, outside the
  * repository, its measures and review page go to. What the engine is tuned with
- * comes from the PvP data file. Each recorded set-up, every format's, is placed
+ * comes from the PvP data file. Each saved set-up, every format's, is placed
  * by the engine and set beside the player's own. A season other than the one
  * Stargazer holds phantimals for is placed without its phantimal and seasonal
  * artifact, and scores no buff tile, since Supreme League's map list holds this
@@ -14,10 +14,10 @@
  * data file's name, joined by commas, and only the set-ups that hold one are
  * placed. The run also writes picks.json, each team's pick and what the search
  * found, and PLACEMENT_COMPARE names an earlier run's picks.json to compare the
- * picks with. PLACEMENT_UNMARKED names events played before Spirit Marks were
- * in use, each by the words its records' names start with ("S8 SL1"), joined
- * by commas: their set-ups are placed and measured with the Spirit Mark rules
- * left out. Left out when PLACEMENT_EXPORT is not set. */
+ * picks with. PLACEMENT_UNMARKED names teams played before Spirit Marks were
+ * in use, by the words their names start with, joined by commas: their set-ups
+ * are placed and measured with the Spirit Mark rules left out. Left out when
+ * PLACEMENT_EXPORT is not set. */
 
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
@@ -252,8 +252,8 @@ interface Scored {
   skipped: PlacementScorer['skipped']
 }
 
-// Supreme League's map list holds the live season's buff tiles, so no other
-// season scores one.
+// Supreme League's map list holds the buff tiles of its current maps alone, so
+// a map that has left it scores none, and neither does another season.
 const slBuffTiles = (map: string): number[] => buffTilesOf(modeBuffs('sl', map))
 const layoutOf = (setup: Setup): MapLayout =>
   presetLayout(setup.map, setup.live ? slBuffTiles(setup.map) : [])!

@@ -82,6 +82,12 @@
   color: var(--reading-muted);
 }
 
+.content .details-pending {
+  margin: 16px 0 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-style: italic;
+}
+
 .content .swatch-legend {
   display: flex;
   flex-wrap: wrap;
@@ -261,6 +267,21 @@
   }
 }
 
+@media (min-width: 1220px) {
+  .balanced-columns {
+    display: block;
+    column-count: 2;
+    column-gap: var(--reading-column-gap);
+    column-rule: var(--reading-column-rule);
+  }
+}
+
+@media (min-width: 1900px) {
+  .balanced-columns {
+    column-count: 3;
+  }
+}
+
 @media (max-width: 768px) {
   .container {
     max-width: 90% !important;
@@ -287,4 +308,13 @@
   .page-panel > .content {
     padding: var(--spacing-md);
   }
+}
+
+/* The skill or the item a link leads to. */
+.linked-place {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-radius: var(--radius-medium);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  scroll-margin-top: var(--spacing-2xl);
 }

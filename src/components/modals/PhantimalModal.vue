@@ -2,11 +2,14 @@
 import { computed } from 'vue'
 
 import BaseModal from './BaseModal.vue'
-import SkillSection from '@/components/skill/SkillSection.vue'
+import SkillItemDetails from '@/components/skill/SkillItemDetails.vue'
 import SkillLocaleMenu from '@/components/ui/SkillLocaleMenu.vue'
 import { useModalSkillLocale } from '@/composables/useModalSkillLocale'
+import { skillItemPath } from '@/lib/skillKinds'
 import type { PhantimalType } from '@/lib/types/phantimal'
+import type { TagPick } from '@/lib/types/skill'
 import { useI18nStore } from '@/stores/i18n'
+import { itemTextParts } from '@/utils/itemText'
 import { phantimalDisplayName } from '@/utils/nameFormatting'
 import { gameLabel } from '@/utils/skillLabels'
 import { getSkillLanguage } from '@/utils/skillLocale'
@@ -14,6 +17,7 @@ import { getSkillLanguage } from '@/utils/skillLocale'
 interface Props {
   show: boolean
   phantimal: PhantimalType
+  initialChips?: readonly TagPick[]
 }
 
 const props = defineProps<Props>()
@@ -34,40 +38,34 @@ const text = computed(() =>
 const title = computed(
   () => text.value?.name || phantimalDisplayName(i18n.currentLocale, props.phantimal.name),
 )
-
-const skills = computed(() =>
-  (text.value?.skills ?? []).map((skill) => ({
-    heading: skill.name,
-    levels: skill.levels.map((description, i) => ({ level: i + 1, description })),
-  })),
-)
 </script>
 
 <template>
-  <BaseModal :show :label="title" :locale-override="selected" @close="emit('close')">
+  <BaseModal
+    :show
+    :label="title"
+    :locale-override="selected"
+    :link="skillItemPath(selected, 'phantimals', phantimal.name)"
+    top-anchor
+    close-on-link
+    @close="emit('close')"
+  >
     <template #header-buttons>
       <SkillLocaleMenu mode="select" :current="selected" @select="apply" />
     </template>
 
     <template #default>
-      <h1 class="detail-title">{{ title }}</h1>
-      <div class="meta-chips" :lang="i18n.currentLocale">
-        <span class="meta-chip">{{ gameLabel(phantimal.faction, i18n.currentLocale) }}</span>
-        <span class="meta-chip">{{ gameLabel(phantimal.class, i18n.currentLocale) }}</span>
-      </div>
-
-      <template v-if="applied || failed">
-        <SkillSection
-          v-for="(skill, i) in skills"
-          :key="i"
-          :heading="skill.heading"
-          :levels="skill.levels"
-        />
-        <!-- A season can ship before the data pack carries its text. -->
-        <p v-if="!skills.length" class="details-pending" :lang="i18n.currentLocale">
-          {{ i18n.t(failed ? 'app.skill-load-failed' : 'app.skill-details-pending') }}
-        </p>
-      </template>
+      <SkillItemDetails
+        :title
+        :slug="phantimal.name"
+        :tags="phantimal.tags"
+        :facts="
+          [phantimal.faction, phantimal.class].map((key) => gameLabel(key, i18n.currentLocale))
+        "
+        :parts="applied ? itemTextParts(text) : null"
+        :failed
+        :initial-chips
+      />
     </template>
   </BaseModal>
 </template>

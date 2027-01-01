@@ -27,6 +27,7 @@ import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
 import IconTiles from '@/components/ui/IconTiles.vue'
+import IconTrash from '@/components/ui/IconTrash.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -102,8 +103,9 @@ const SKILL = {
         <HelpBasicsPicture kind="target" />
         <h3>스킬 타겟팅</h3>
         <p>
-          <b>스킬</b>을 켜세요. 각 영웅이 어느 적을 노리는지 화살표로 표시되고, 스킬 범위가 맵에
+          <b>스킬</b>이 켜져 있으면 각 영웅이 어느 적을 노리는지 화살표로 표시되고, 스킬 범위가 맵에
           나타납니다. 메뉴에서 영웅이나 메아리별로, 또는 아군이나 적군 전체의 표시를 끌 수 있습니다.
+          흐린 점선 화살표는 전투 시작 시 대상이 될 수 없어 제외되는 영웅을 가리킵니다.
         </p>
       </li>
       <li>
@@ -121,7 +123,10 @@ const SKILL = {
         <p>
           영웅 목록 위의 <b>메커니즘</b>에서 <b>소환</b>이나 <b>에너지 차단</b> 같은 효과를
           선택하세요. <b>비영구 버프</b>에서 <b>전투 시작</b>처럼 더 좁힐 수 있는 항목도 있습니다.
-          <span class="help-mouse"><b>+</b>를 누르면 모든 메커니즘이 버튼으로 펼쳐집니다.</span>
+          <span class="help-mouse"
+            ><b>+</b>를 누르면 주요 메커니즘이 버튼으로 펼쳐집니다. 나머지는 마지막 버튼에서 볼 수
+            있습니다.</span
+          >
         </p>
       </li>
     </ol>
@@ -136,8 +141,8 @@ const SKILL = {
         <ol class="help-steps">
           <li>
             <span>
-              <b>맵</b> 수를 1~5 중에서 선택하세요. <b>최강자 리그</b>, <b>길드 격돌</b>,
-              <b>전란의 격돌</b>은 해당 콘텐츠의 맵을 불러옵니다.
+              <b>맵</b> 수를 1~5 중에서 선택하세요. <b>최강자 리그</b>, <b>챔피언 아레나</b>,
+              <b>길드 격돌</b>, <b>전란의 격돌</b>은 해당 콘텐츠의 맵을 불러옵니다.
             </span>
           </li>
           <li>
@@ -400,6 +405,7 @@ const SKILL = {
         </li>
         <li>
           버프 브러시는 아군 또는 적군 타일에 버프를 놓고, <b>버프 없음</b>은 버프를 없앱니다.
+          버프가 있는 타일을 동시에 <b>히든 구역</b>으로 만들 수도 있습니다.
         </li>
         <li>공유 링크에는 편집한 맵이 그대로 담깁니다.</li>
       </ul>
@@ -412,7 +418,7 @@ const SKILL = {
       <HelpGeneratorPicture />
       <div class="help-side">
         <p class="help-lead">
-          내 영웅으로 맵 1~5개짜리 매치(최강자 리그와 길드 격돌 포함)의 각 맵에 팀을 하나씩 짜
+          내 영웅으로 맵 1~5개짜리 매치(최강자 리그와 챔피언 아레나 포함)의 각 맵에 팀을 하나씩 짜
           줍니다. 팀은 플레이어들이 기록한 전투에서 골라냅니다.
         </p>
         <ol class="help-steps">
@@ -458,8 +464,9 @@ const SKILL = {
           <li>
             <span>
               <b>맵</b> 수를 고른 뒤 <RouterLink to="/teams">진형 페이지</RouterLink>처럼 맵을
-              고르고 <b>생성</b>을 누르세요. <b>최강자 리그</b>, <b>길드 격돌</b>,
-              <b>전란의 격돌</b>은 해당 콘텐츠의 맵을 쓰고, <b>기본</b>은 모든 보드에 맵 1을 씁니다.
+              고르고 <b>생성</b>을 누르세요. <b>최강자 리그</b>, <b>챔피언 아레나</b>,
+              <b>길드 격돌</b>, <b>전란의 격돌</b>은 해당 콘텐츠의 맵을 쓰고, <b>기본</b>은 모든
+              보드에 맵 1을 씁니다.
             </span>
           </li>
           <li>
@@ -608,8 +615,8 @@ const SKILL = {
           <li>
             <span>
               아레나에서 <b>명예의 결투</b> 탭을 여세요. 맵이 명예의 결투 전용 맵으로 바뀌며, 아레나
-              맵은 그대로 남아 있습니다. <b>맵</b> <span class="help-wide">옆의 버튼으로</span
-              ><span class="help-phone">메뉴에서</span> 사용할 맵을 고르세요.
+              맵은 그대로 남아 있습니다. <span class="help-wide">탭 오른쪽 끝의</span
+              ><span class="help-phone">보드 위의</span> 메뉴에서 사용할 맵을 고르세요.
             </span>
           </li>
           <li>
@@ -769,7 +776,7 @@ const SKILL = {
         <div class="help-rows">
           <span><kbd>Ctrl</kbd> <kbd>K</kbd></span>
           <p>
-            어느 페이지에서나 영웅과 스킬을 검색합니다. Mac에서는
+            어느 페이지에서나 영웅, 팬텀, 메아리, 명예의 결투, 가이드를 검색합니다. Mac에서는
             <span class="help-keys"><kbd>⌘</kbd> <kbd>K</kbd>입니다.</span>
           </p>
           <span><kbd>/</kbd></span>
@@ -833,7 +840,7 @@ const SKILL = {
         <IconBell :size="18" />
         <span>
           던릴과 나츠처럼 전투 전에 모드를 고르는 영웅이 있습니다. 영웅 위의 버튼이 현재 모드를 보여
-          줍니다. <b>스킬</b>을 켜면 화살표도 그 모드의 색으로 바뀝니다.
+          줍니다. <b>스킬</b>이 켜져 있으면 화살표도 그 모드의 색으로 바뀝니다.
           <span class="help-mouse">버튼을 클릭하면 모드가 바뀝니다.</span>
           <span class="help-touch"
             >영웅을 누른 뒤 <b>스킬</b> 옆의 동그란 버튼을 누르면 모드가 바뀝니다.</span
@@ -854,23 +861,25 @@ const SKILL = {
       <li>
         <IconChevronRight :size="18" />
         <span>
-          아레나에서 영웅 목록 위의 <b>맵</b> <span class="help-wide">버튼을 누르면</span
-          ><span class="help-phone">메뉴를 쓰면</span> 최강자 리그, 길드 격돌, 전란의 격돌의 맵을
-          버프 타일과 함께 불러옵니다.
+          아레나에서 <span class="help-wide">탭 오른쪽 끝의</span
+          ><span class="help-phone">보드 위의</span> 맵 메뉴를 쓰면 최강자 리그, 챔피언 아레나, 길드
+          격돌, 전란의 격돌의 맵을 버프 타일과 함께 불러옵니다. 맵 전체에 적용되는 효과가 있으면
+          왼쪽 위 아이콘에서 볼 수 있습니다.
         </span>
       </li>
       <li>
         <IconFilter :size="18" />
         <span>
           <b>가이드</b>의 <RouterLink :to="guidePath('mechanics')">메커니즘 페이지</RouterLink>에서
-          메커니즘별 영웅을 모두 볼 수 있습니다. 둘 이상을 선택하면 모두 가진 영웅이 표시됩니다.
+          메커니즘별 영웅, 팬텀, 메아리, 명예의 결투 아이템을 모두 볼 수 있습니다. 둘 이상을
+          선택하면 모두 가진 대상이, 영웅이나 팬텀 등을 선택하면 그 메커니즘이 표시됩니다.
         </span>
       </li>
       <li>
         <IconGlobe :size="18" />
         <span
-          ><RouterLink to="/skills">스킬 페이지</RouterLink>는 메아리와 팬텀 설명까지 16개 언어로
-          읽을 수 있습니다. 페이지 위쪽의 메뉴를 이용하세요.</span
+          ><RouterLink to="/skills">스킬 페이지</RouterLink>는 영웅은 물론 팬텀, 메아리, 명예의
+          결투까지 16개 언어로 읽을 수 있습니다. 페이지 위쪽의 메뉴를 이용하세요.</span
         >
       </li>
       <li>
@@ -889,10 +898,10 @@ const SKILL = {
       <li>
         <IconSave :size="18" />
         <span>
-          <span class="help-phone"
-            ><span class="help-inline-btn"><IconMore :size="13" /></span> 메뉴의 </span
-          ><b>지우기</b>는 맵을 비우지만 불러온 진형은 유지하므로, <b>저장</b>하면 그 진형이
-          갱신됩니다.
+          <b>지우기</b
+          ><span class="help-phone"
+            >(<span class="help-inline-btn"><IconTrash :size="13" /></span>)</span
+          >는 맵을 비우지만 불러온 진형은 유지하므로, <b>저장</b>하면 그 진형이 갱신됩니다.
         </span>
       </li>
     </ul>

@@ -2,19 +2,23 @@
 import { computed } from 'vue'
 
 import BaseModal from './BaseModal.vue'
-import SkillSection from '@/components/skill/SkillSection.vue'
+import SkillItemDetails from '@/components/skill/SkillItemDetails.vue'
 import SkillLocaleMenu from '@/components/ui/SkillLocaleMenu.vue'
 import { useModalSkillLocale } from '@/composables/useModalSkillLocale'
+import { skillItemPath } from '@/lib/skillKinds'
 import type { ArtifactType } from '@/lib/types/artifact'
+import type { TagPick } from '@/lib/types/skill'
 import { useI18nStore } from '@/stores/i18n'
 import { formatArtifactStats } from '@/utils/artifactStats'
+import { itemTextParts } from '@/utils/itemText'
 import { localizedDisplayName } from '@/utils/nameFormatting'
-import { gameLabel } from '@/utils/skillLabels'
+import { seasonName } from '@/utils/skillLabels'
 import { getSkillLanguage } from '@/utils/skillLocale'
 
 interface Props {
   show: boolean
   artifact: ArtifactType
+  initialChips?: readonly TagPick[]
 }
 
 const props = defineProps<Props>()
@@ -36,55 +40,38 @@ const title = computed(
   () => text.value?.name || localizedDisplayName(i18n.t, 'artifact', props.artifact.name),
 )
 
-const stats = computed(() => formatArtifactStats(props.artifact.stats, i18n.currentLocale))
-
-// Level 1 is the base effect, 2+ are upgrades.
-const effectLevels = computed(() =>
-  (text.value?.levels ?? []).map((description, i) => ({ level: i + 1, description })),
-)
+const facts = computed(() => [
+  seasonName(props.artifact.season, i18n.currentLocale),
+  ...formatArtifactStats(props.artifact.stats, i18n.currentLocale).map(
+    ({ label, value }) => `${label} ${value}`,
+  ),
+])
 </script>
 
 <template>
-  <BaseModal :show :label="title" :locale-override="selected" @close="emit('close')">
+  <BaseModal
+    :show
+    :label="title"
+    :locale-override="selected"
+    :link="skillItemPath(selected, 'artifacts', artifact.name)"
+    top-anchor
+    close-on-link
+    @close="emit('close')"
+  >
     <template #header-buttons>
       <SkillLocaleMenu mode="select" :current="selected" @select="apply" />
     </template>
 
     <template #default>
-      <h1 class="detail-title">{{ title }}</h1>
-      <div class="artifact-stats meta-chips" :lang="i18n.currentLocale">
-        <span class="meta-chip stat-chip">
-          {{ gameLabel('season', i18n.currentLocale) }} {{ artifact.season }}
-        </span>
-        <span v-for="stat in stats" :key="stat.key" class="meta-chip stat-chip">
-          {{ stat.label }} <strong>{{ stat.value }}</strong>
-        </span>
-      </div>
-
-      <template v-if="applied || failed">
-        <SkillSection v-if="effectLevels.length" :levels="effectLevels" />
-        <!-- A season can ship before the data pack carries its text. -->
-        <p v-else class="details-pending" :lang="i18n.currentLocale">
-          {{ i18n.t(failed ? 'app.skill-load-failed' : 'app.skill-details-pending') }}
-        </p>
-      </template>
+      <SkillItemDetails
+        :title
+        :slug="artifact.name"
+        :tags="artifact.tags"
+        :facts
+        :parts="applied ? itemTextParts(text) : null"
+        :failed
+        :initial-chips
+      />
     </template>
   </BaseModal>
 </template>
-
-<style scoped>
-.artifact-stats {
-  padding-bottom: 16px;
-  border-bottom: 2px solid var(--color-border-primary);
-}
-
-/* Doubled class outweighs the shared `.content .meta-chip` rule. */
-.meta-chip.stat-chip {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.stat-chip strong {
-  color: #fff;
-  font-weight: 600;
-}
-</style>

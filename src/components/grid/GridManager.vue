@@ -17,10 +17,11 @@ import { usePlacementTips } from '@/composables/usePlacementTips'
 import { useSelectionState } from '@/composables/useSelectionState'
 import { hasCharacter, teamHasOpenSlot } from '@/lib/characters/character'
 import type { Hex } from '@/lib/hex'
-import { buffAt } from '@/lib/mapModeLists'
+import { buffsAt } from '@/lib/mapModeLists'
 import { getTeamFromTileState } from '@/lib/types/state'
 import { useGrids } from '@/stores/grids'
 import { useI18nStore } from '@/stores/i18n'
+import { useOpeningStore } from '@/stores/opening'
 import { screenPointToSvg, svgPointToScreen, visibleHexAt } from '@/utils/gridScreenPosition'
 import { isKeyClick } from '@/utils/keyboard'
 import { defineLazyComponent } from '@/utils/lazyComponent'
@@ -43,6 +44,7 @@ const props = defineProps<Props>()
 // An Honor Duel board's artifact layer brings the mode's catalog with it, so
 // an Arena board loads neither.
 const DuelArtifacts = defineLazyComponent(() => import('@/components/hd/DuelArtifacts.vue'))
+const OpeningBoard = defineLazyComponent(() => import('@/components/opening/OpeningBoard.vue'))
 
 const ctx = useGridContext()
 const grids = useGrids()
@@ -84,12 +86,41 @@ const {
   hovered: buffTileCard,
   show: showBuffTileCard,
   hide: hideBuffTileCard,
-} = useGridHoverTooltip<string, Element>(() => [ctx.placements, ctx.buffs])
+} = useGridHoverTooltip<string[], Element>(() => [ctx.placements, ctx.buffs])
 
 const handleTileEnter = (event: MouseEvent, hexId: number) => {
-  if (props.info.buffTiles && !hasCharacter(ctx.grid, hexId)) {
-    showBuffTileCard(event, buffAt(ctx.buffs, hexId))
-  }
+  if (!props.info.buffTiles || hasCharacter(ctx.grid, hexId)) return
+  const buffs = buffsAt(ctx.buffs, hexId)
+  if (buffs.length) showBuffTileCard(event, buffs)
+}
+
+/* The Opening list's steps after Start are a copy to look at. Any press on the
+ * board goes back to Start and then counts, so a drag carries on, except a plain
+ * press on a unit, which would take it off the board, and any press on a unit a
+ * step has moved. */
+const opening = useOpeningStore()
+type LookedAt = 'board' | 'unit' | 'moved unit'
+let pressedCopy: LookedAt | null = null
+
+const handleCopyPress = (event: Event) => {
+  pressedCopy = null
+  if (!opening.step) return
+  const unit = (event.target as Element).closest<HTMLElement>('[data-unit-hex]')
+  const placed = Number(unit?.dataset.unitHex)
+  const moved = unit && opening.placedStands?.get(placed)?.tile !== placed
+  pressedCopy = unit ? (moved ? 'moved unit' : 'unit') : 'board'
+  opening.toStart()
+  if (moved) event.stopPropagation()
+}
+const handleCopyDrag = (event: DragEvent) => {
+  if (pressedCopy !== 'moved unit') return
+  event.preventDefault()
+  event.stopPropagation()
+}
+// A key press comes as a click alone, with no press of its own before it.
+const handleCopyClick = (event: MouseEvent) => {
+  if (opening.step || isKeyClick(event)) handleCopyPress(event)
+  if (pressedCopy === 'unit' || pressedCopy === 'moved unit') event.stopPropagation()
 }
 
 const showCharacterModal = ref(false)
@@ -109,6 +140,8 @@ const handleHexClick = (hex: Hex, event: MouseEvent) => {
   if (props.readonly || props.isMapEditorMode) return
 
   const tile = ctx.grid.getTileById(hex.getId())
+  // The part of a unit's tile its portrait leaves free stands for the unit.
+  if (pressedCopy && tile.characterId !== undefined) return
   const tileTeam = getTeamFromTileState(tile.state)
   if (tileTeam === null) {
     // A non-placement tile cancels a pending lift.
@@ -202,7 +235,13 @@ onUnmounted(() => unregisterBoard(ctx.id))
 </script>
 
 <template>
-  <div ref="rootEl" class="grid-map">
+  <div
+    ref="rootEl"
+    class="grid-map"
+    @pointerdown.capture="handleCopyPress"
+    @dragstart.capture="handleCopyDrag"
+    @click.capture="handleCopyClick"
+  >
     <!-- Grid tiles (base layer) -->
     <GridTiles
       ref="gridTilesRef"
@@ -239,6 +278,8 @@ onUnmounted(() => unregisterBoard(ctx.id))
       :show-hover="info.hover"
       :show-rules="info.rules"
       :faded="rulesFaded"
+      :stands="opening.placedStands"
+      :passed-over="opening.passedOver"
       :show-skin="info.heroSkin"
       :show-skills
       :show-buff-tiles="info.buffTiles"
@@ -252,6 +293,7 @@ onUnmounted(() => unregisterBoard(ctx.id))
     <SkillTargeting v-if="showSkills" />
 
     <GridArrows v-if="info.targeting" />
+    <OpeningBoard v-if="opening.open && opening.opening" :show-skin="info.heroSkin" />
   </div>
 
   <SlPlacementCard
@@ -266,7 +308,7 @@ onUnmounted(() => unregisterBoard(ctx.id))
 
   <BuffTileTooltip
     v-if="buffTileEl && buffTileCard"
-    :buff="buffTileCard"
+    :buffs="buffTileCard"
     :target-element="buffTileEl"
     :editing="isMapEditorMode"
   />

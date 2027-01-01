@@ -146,6 +146,9 @@ export const useGrids = defineStore('grids', () => {
   const getHexScale = (): number => hexSize.value.x / BASE_HEX_RADIUS
 
   const teamView = ref(false)
+  // Shows the enemy half whatever Team view says, which stays as it was set.
+  const wholeBoard = ref(false)
+  const cropsToTeam = computed(() => teamView.value && !wholeBoard.value)
   // Renders every board rotated 180 degrees (the Invert toggle): a pure view
   // transform applied at the layout level, content stays canonical.
   const inverted = ref(false)
@@ -168,10 +171,11 @@ export const useGrids = defineStore('grids', () => {
   // (useArenaPick keeps it on the device). Every rebuild of the boards clears it.
   const arenaPick = shallowRef<{ mode: ModeListKey; map: string } | null>(null)
 
-  /* The mode whose list gives the boards their buffs: the Arena's pick while
-   * its board stays on the map picked, else the list the boards' maps match as
-   * a whole, in order, as a Teams set's type does. One board alone matches no
-   * list, so the Arena and 1 v 1 boards carry buffs only through the pick. */
+  /* The mode whose list gives the boards their buffs and effects: the Arena's
+   * pick while its board stays on the map picked, else the list the boards' maps
+   * match as a whole, in order, as a Teams set's type does. One board alone
+   * matches no list, so the Arena and 1 v 1 boards carry a list's buffs only
+   * through the pick. */
   const buffMode = computed((): ModeListKey | null => {
     const maps = contexts.value.map((ctx) => ctx.currentMap)
     const pick = arenaPick.value
@@ -266,7 +270,7 @@ export const useGrids = defineStore('grids', () => {
     minY: number
     maxY: number
   } | null>(() => {
-    if (!teamView.value || contexts.value.length <= 1) return null
+    if (!cropsToTeam.value || contexts.value.length <= 1) return null
     let minX = Infinity
     let maxX = -Infinity
     let minY = Infinity
@@ -303,7 +307,7 @@ export const useGrids = defineStore('grids', () => {
         maps?.[i] ?? DEFAULT_MAP_KEY,
         {
           hexSize,
-          teamView,
+          teamView: cropsToTeam,
           inverted,
           perspective,
           synergy,
@@ -1126,6 +1130,7 @@ export const useGrids = defineStore('grids', () => {
     fitMobileBoard,
     getHexScale,
     teamView,
+    wholeBoard,
     inverted,
     perspective,
     synergy,

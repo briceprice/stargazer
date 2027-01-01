@@ -6,6 +6,7 @@ import TileBevel from './TileBevel.vue'
 import TileHatch from './TileHatch.vue'
 import TileHatchPatterns from './TileHatchPatterns.vue'
 import SkillCornerLines from '@/components/SkillCornerLines.vue'
+import SkillLaneLines from '@/components/SkillLaneLines.vue'
 import { useArrowStyle } from '@/composables/useArrowLayer'
 import { useDragDrop } from '@/composables/useDragDrop'
 import { useGridContext } from '@/composables/useGridContext'
@@ -16,6 +17,7 @@ import { useUnitLabels } from '@/composables/useUnitLabels'
 import { hasCharacter } from '@/lib/characters/character'
 import type { Hex } from '@/lib/hex'
 import { BASE_HEX_RADIUS, BOARD_SIZE, insetPolygon, toPoints, type Point } from '@/lib/layout'
+import { buffsAt } from '@/lib/mapModeLists'
 import { getTeamFromTileState, State } from '@/lib/types/state'
 import { useGrids } from '@/stores/grids'
 import { useMapEditorStore } from '@/stores/mapEditor'
@@ -167,10 +169,12 @@ const rulesMarks = computed(() => {
 
 const buffMarks = computed(() => {
   if (!props.showBuffTiles) return []
-  const buffed = new Set(ctx.buffTiles)
-  return ctx.visibleHexes
-    .filter((hex) => buffed.has(hex.getId()))
-    .map((hex) => ({ hexId: hex.getId(), corners: ctx.layout.polygonCorners(hex) }))
+  return ctx.visibleHexes.flatMap((hex) => {
+    const buffs = buffsAt(ctx.buffs, hex.getId())
+    return buffs.length
+      ? [{ hexId: hex.getId(), buffs, corners: ctx.layout.polygonCorners(hex) }]
+      : []
+  })
 })
 const buffMarkTiles = computed(() => buffMarks.value.map(({ hexId }) => hexId))
 
@@ -504,8 +508,10 @@ defineExpose({ svgEl, unitEnter, unitLeave })
           />
         </template>
 
-        <!-- Skill zone outlines and lane boundaries: on the tiles, so under the portraits -->
-        <SkillCornerLines v-if="showSkills" :corner-mark-tiles="buffMarkTiles" />
+        <template v-if="showSkills">
+          <SkillCornerLines :corner-mark-tiles="buffMarkTiles" />
+          <SkillLaneLines v-if="ctx.perspective" />
+        </template>
 
         <!-- Board information like the tile numbers, so it stays in exported images. -->
         <BuffTileMarks :tiles="buffMarks" :hex-size="ctx.hexScale * BASE_HEX_RADIUS" />

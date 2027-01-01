@@ -61,8 +61,8 @@ function hexesAround(center: Hex, distance: number): Hex[] {
   return found
 }
 
-// The holder's own side's tiles next to it, each with the tile mirroring it:
-// the pairs Reinier's skill swaps, a unit of his side with the unit across.
+// The holder's own side's tiles next to it, each with the tile mirroring it: the
+// pairs a swap skill takes, a unit of its own side with the unit across.
 function mirroredAround({ grid, hexId, team }: SkillContext): [own: number, mirror: number][] {
   return grid
     .getHexById(hexId)
@@ -114,9 +114,11 @@ export function tileReach(
   return { landed: found == null ? [] : [found], marked: [] }
 }
 
-export function artifactReach(grid: Grid, team: Team, name: string): Reach {
+export function artifactReach(grid: Grid, manager: SkillManager, team: Team, name: string): Reach {
   return {
-    landed: artifactTargetArrows(grid, team, name).map((arrow) => arrow.toHex.getId()),
+    landed: artifactTargetArrows(grid, team, name, manager)
+      .filter((arrow) => !arrow.passedOver)
+      .map((arrow) => arrow.toHex.getId()),
     marked: [],
   }
 }

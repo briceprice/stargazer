@@ -1,36 +1,29 @@
 <script setup lang="ts">
-import { computed, inject, provide, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, provide, ref, watch } from 'vue'
 
 import SkillCharmSection from './SkillCharmSection.vue'
 import SkillDuelLink from './SkillDuelLink.vue'
 import SkillKeywordTooltip from './SkillKeywordTooltip.vue'
+import SkillReaderHeader from './SkillReaderHeader.vue'
 import SkillSection from './SkillSection.vue'
 import SkillLocaleMenu from '@/components/ui/SkillLocaleMenu.vue'
+import { useSkillChips } from '@/composables/useSkillChips'
 import { getCharmForHero, loadCharacters } from '@/lib/dataLoader'
+import { guidePath } from '@/lib/guide'
 import { hasDuelPart } from '@/lib/hd/interactions'
 import { ownEnergy } from '@/lib/mechanics'
 import { skillPath } from '@/lib/skillPath'
-import {
-  chipActive,
-  chipPick,
-  headingTags,
-  heroChips,
-  pinnedLevels,
-  toggleChip,
-  usablePicks,
-  type TagChip,
-} from '@/lib/tags'
 import type { AppLocale, SkillLocale } from '@/lib/types/i18n'
-import { SLOT_ORDER, type TagPick, type TagPin } from '@/lib/types/skill'
+import { SLOT_ORDER, type SlotKey, type TagPick, type TagPin } from '@/lib/types/skill'
 import { useI18nStore } from '@/stores/i18n'
 import { isChunkLoadError, reloadOntoCurrentBuild } from '@/utils/chunkRecovery'
 import { ContentInModalKey, setupSkillContentMeta } from '@/utils/contentMeta'
 import {
   appLabel,
   curatedHeroName,
+  gameLabel,
   headingFor,
   heroDisplayName,
-  tagPickLabel,
 } from '@/utils/skillLabels'
 import { getSkillLanguage, getSkillNumbers } from '@/utils/skillLocale'
 import { getSkillNotes, loadSkillNotes } from '@/utils/skillNotes'
@@ -42,11 +35,16 @@ const props = defineProps<{
   // Skill-text language for the body text and hero name; chip labels render
   // in the chrome locale (the store).
   lang: SkillLocale
-  // Chips to open on: a hero list's tag filter, the Mechanics guide's picks.
+  // Chips to open on: the Mechanics guide's picks.
   initialChips?: readonly TagPick[]
+  // The skill a popup opens on.
+  linked?: SlotKey
   // The skill page on a wide window sets the skills in columns.
   columns?: boolean
 }>()
+
+// The chips that are on: a page names them in its address, and a popup keeps its own.
+const held = defineModel<readonly TagPick[]>('picks', { default: () => [] })
 
 setupSkillContentMeta(props.slug, props.lang)
 
@@ -63,33 +61,32 @@ const locale = computed(() => language.value?.heroes[props.slug] ?? null)
 const hero = loadCharacters().find((c) => c.name === props.slug)
 const tags = hero?.tags ?? {}
 const vocabulary = loadTagVocabulary()
-const chips = heroChips(tags, vocabulary)
 const numbers = getSkillNumbers(props.slug)
 
 const heroName = computed(() => heroDisplayName(props.slug, props.lang))
 
-const initial = (props.initialChips ?? []).map((pick) => chipPick(pick, vocabulary))
-// A pick this hero does not satisfy would hide every slot, so those are left off.
-const picks = ref<readonly TagPick[]>(usablePicks(tags, initial))
+const { onGuide, picks, headerChips, toggle, clear, more, unfold, applyChips } = useSkillChips(
+  tags,
+  vocabulary,
+  props.initialChips,
+  inModal ? undefined : held,
+)
+const guide = onGuide ? undefined : { path: guidePath('mechanics'), hash: `#${props.slug}` }
 
-const chipKey = (chip: TagChip): string => `${chip.tag}:${chip.mods.join(',')}`
+// Delegation root for the glossary-keyword tooltips: the [data-kw] spans sit
+// in SkillSection's v-html output, so the host listens on the article.
+const rootEl = ref<HTMLElement | null>(null)
 
-function toggle(chip: TagChip) {
-  picks.value = toggleChip(picks.value, chip)
-}
-
-function clearChips() {
-  if (picks.value.length > 0) picks.value = []
-}
-
-// Chips filter whole slots, not rows: an upgrade line reads only against the
-// levels before it, so a tagged row is never shown alone.
-function applyChips(pin: TagPin) {
-  const filter = usablePicks(tags, picks.value)
-  const slotTags = headingTags(tags, vocabulary, pin).map((tag) => tagPickLabel(tag, appLang.value))
-  const highlight = pinnedLevels(tags, filter, pin)
-  return { slotTags, highlight, visible: filter.length === 0 || highlight.length > 0 }
-}
+// The page under the popup can hold the same skills, with the same ids.
+const linkedEl = (): Element | null | undefined =>
+  props.linked && rootEl.value?.querySelector(`#${props.linked}`)
+let linkedAt = 0
+onMounted(() => {
+  const el = linkedEl()
+  if (!el) return
+  el.scrollIntoView()
+  linkedAt = el.getBoundingClientRect().top
+})
 
 const sections = computed(() => {
   const terms = language.value?.terms
@@ -162,13 +159,17 @@ const charm = computed(() => {
   }
 })
 
-// Delegation root for the glossary-keyword tooltips: the [data-kw] spans sit
-// in SkillSection's v-html output, so the host listens on the article.
-const rootEl = ref<HTMLElement | null>(null)
-
 // The skill route's guard warms a hero's notes before the page renders; the
 // modal fetches them here and they show when they arrive.
 const snippetComp = computed(() => getSkillNotes(props.slug))
+// Notes that arrive above the linked skill push it down. A reader who has moved on
+// stays put, and the few pixels the popup slides by as it opens are no move.
+watch(snippetComp, async () => {
+  const el = linkedEl()
+  if (!el || Math.abs(el.getBoundingClientRect().top - linkedAt) > 10) return
+  await nextTick()
+  el.scrollIntoView()
+})
 watch(
   () => props.slug,
   (slug) => {
@@ -193,43 +194,40 @@ provide(
     {{ i18n.t('app.skill-load-failed') }}
   </div>
   <article v-else ref="rootEl" class="skill-sections" :lang>
-    <div class="skill-header" :class="{ resettable: picks.length > 0 }" @click="clearChips">
-      <div class="skill-title-row">
-        <h1 class="skill-hero-name">{{ heroName }}</h1>
-        <!-- Page-only: the modal hosts its own globe in the header cluster. -->
+    <SkillReaderHeader
+      :title="heroName"
+      :facts="hero ? [gameLabel(hero.faction, appLang), gameLabel(hero.class, appLang)] : []"
+      :chips="headerChips"
+      :resettable="picks.length > 0"
+      :guide
+      :more
+      :unfold
+      @toggle="toggle"
+      @clear="clear"
+    >
+      <!-- Page-only: the modal hosts its own globe in the header cluster. -->
+      <template v-if="!inModal" #locale>
         <SkillLocaleMenu
-          v-if="!inModal"
-          class="skill-locale-menu"
           mode="links"
           :current="lang"
-          :slug
-          @click.stop
+          :link-to="(locale) => skillPath(locale, slug)"
         />
-      </div>
-
-      <div v-if="chips.length > 0" class="skill-chips" :lang="appLang">
-        <button
-          v-for="chip in chips"
-          :key="chipKey(chip)"
-          type="button"
-          class="skill-chip"
-          :class="{ 'is-active': chipActive(picks, chip) }"
-          @click.stop="toggle(chip)"
-        >
-          {{ tagPickLabel(chip, appLang) }}
-        </button>
-      </div>
-    </div>
+      </template>
+    </SkillReaderHeader>
 
     <!-- A block is a skill with its notes. The halves and groups around the
          blocks only take shape when the page sets the skills in columns. -->
-    <div class="skill-blocks" :class="{ 'reading-columns': columns, filtered: picks.length > 0 }">
+    <div
+      class="skill-blocks"
+      :class="{ 'reading-columns': columns, 'balanced-columns': columns && picks.length > 0 }"
+    >
       <div v-for="(half, h) in halves" :key="h" class="reading-columns-half">
         <div v-for="(group, g) in half" :key="g" class="reading-columns-part">
           <div v-for="section in group" :key="section.slotKey" class="skill-block">
             <!-- id anchors the search overlay's deep links (#ultimate, #ex, …). -->
             <SkillSection
               :id="section.slotKey"
+              :class="{ 'linked-place': section.slotKey === linked }"
               :heading="section.heading"
               :numbers="section.numbers"
               :initial-energy="section.initialEnergy"
@@ -277,58 +275,6 @@ provide(
   opacity: 0.6;
 }
 
-.skill-title-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-md);
-}
-
-.skill-locale-menu {
-  margin-left: auto;
-}
-
-.skill-hero-name {
-  margin: 0 0 var(--spacing-md);
-  text-align: left;
-}
-
-.skill-header.resettable {
-  cursor: pointer;
-}
-
-.skill-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-  margin-bottom: var(--spacing-md);
-  padding-bottom: var(--spacing-sm);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.skill-chip {
-  padding: 4px 12px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
-  background: transparent;
-  color: var(--color-accent);
-  font-size: 12px;
-  line-height: 1.4;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.skill-chip:hover {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
-.skill-chip.is-active {
-  background: var(--color-accent-active);
-  color: #fff;
-  border-color: var(--color-accent-active);
-}
-
 @media (min-width: 1220px) {
   .skill-blocks.reading-columns {
     margin-bottom: var(--spacing-lg);
@@ -353,26 +299,14 @@ provide(
     margin-top: var(--spacing-lg);
   }
 
-  .skill-blocks.reading-columns.filtered {
-    display: block;
-    column-count: 2;
-    column-rule: var(--reading-column-rule);
-  }
-
-  .filtered::before,
-  .filtered::after {
+  .balanced-columns::before,
+  .balanced-columns::after {
     display: none;
   }
 
-  .filtered .reading-columns-half,
-  .filtered .reading-columns-part {
+  .balanced-columns .reading-columns-half,
+  .balanced-columns .reading-columns-part {
     display: contents;
-  }
-}
-
-@media (min-width: 1900px) {
-  .skill-blocks.reading-columns.filtered {
-    column-count: 3;
   }
 }
 </style>

@@ -20,6 +20,7 @@ let dir: string
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'stargazer-pack-'))
+  put('repo/src/data/maps.json')
 })
 
 afterEach(() => {
@@ -35,10 +36,23 @@ describe('skill bundling files', () => {
   it('go only where the pack holds the language', () => {
     put('pack/text/skill/en/odie.json')
     put('pack/text/skill/ja/odie.json')
-    writeGenerated(join(dir, 'pack'))
+    writeGenerated(join(dir, 'pack'), join(dir, 'repo'))
 
     expect(existsSync(join(dir, 'pack/text/skill/ja/index.ts'))).toBe(true)
     expect(existsSync(join(dir, 'pack/text/skill/ko/index.ts'))).toBe(false)
+  })
+})
+
+describe('map effects', () => {
+  it('are built in only for the effects the map lists name', () => {
+    put('repo/src/data/maps.json', '{ "sa": [{ "map": "a", "effect": "frost" }, { "map": "b" }] }')
+    put('pack/text/map-effect/frost.json', '{ "en": { "name": "Frost", "text": "Cold." } }')
+    put('pack/text/map-effect/blaze.json', '{ "en": { "name": "Blaze", "text": "Hot." } }')
+    writeGenerated(join(dir, 'pack'), join(dir, 'repo'))
+
+    const built = readFileSync(join(dir, 'pack/text/map-effect/index.ts'), 'utf8')
+    expect(built).toContain('Frost')
+    expect(built).not.toMatch(/blaze/i)
   })
 })
 
@@ -48,7 +62,7 @@ describe('mirror', () => {
     put('source/text/skill/en/odie.json')
     put('source/images/seasonal/artifact/frosthelm.png')
     expect(mirror(join(dir, 'source'), join(dir, 'pack'))).toBe(3)
-    writeGenerated(join(dir, 'pack'))
+    writeGenerated(join(dir, 'pack'), join(dir, 'repo'))
 
     rmSync(join(dir, 'source/images/seasonal'), { recursive: true })
     put('source/images/character/odie.png', 'b')
@@ -62,6 +76,7 @@ describe('mirror', () => {
 })
 
 describe('build checks', () => {
+  const APP = { boardPictures: [], openingProblems: [] }
   const TERMS = Object.values(GLOSSARY).flat()
   const glossary = (keywords: object[]): string => JSON.stringify({ stats: [], keywords })
 
@@ -113,13 +128,14 @@ describe('build checks', () => {
       '{ "name": { "en": "Stun" }, "description": { "en": "text", "ko": "text" } }',
     )
     put('pack/images/keyword/blind.png', 'png')
-    expect(packProblems(join(dir, 'pack'), join(dir, 'repo'), [])).toEqual({
+    expect(packProblems(join(dir, 'pack'), join(dir, 'repo'), APP)).toEqual({
       problems: [
         'the en glossary has no description or picture for freeze',
         'the ko glossary has no name for stun',
         'the ko glossary has no description or picture for freeze',
       ],
       notes: [
+        'starshard has no mechanic tags',
         'frosthelm has no text in the pack',
         'beetle has no text in the pack',
         "the Glossary page does not list the pack's new-term",
@@ -138,7 +154,7 @@ describe('build checks', () => {
     ]
     put('repo/src/data/hd/shop/shop.json', JSON.stringify({ reroll: 3, sell: 2, goods }))
     put('repo/src/data/hd/shop/odds.json', JSON.stringify(table('hero')))
-    const problems = () => packProblems(join(dir, 'pack'), join(dir, 'repo'), []).problems
+    const problems = () => packProblems(join(dir, 'pack'), join(dir, 'repo'), APP).problems
 
     put('pack/hd/shop/odds.json', JSON.stringify(table('hero')))
     expect(problems()).toEqual([])
@@ -156,9 +172,21 @@ describe('build checks', () => {
     expect(problems()).toEqual([])
   })
 
+  it('stop on a map effect without a text in every site language', () => {
+    put('repo/src/data/maps.json', '{ "sa": [{ "map": "a", "effect": "frost" }] }')
+    const full = '{ "name": "Frost", "text": "Cold." }'
+    put(
+      'pack/text/map-effect/frost.json',
+      `{ "en": ${full}, "ja": ${full}, "zh": { "name": "Frost", "text": "" } }`,
+    )
+    expect(packProblems(join(dir, 'pack'), join(dir, 'repo'), APP).problems).toEqual([
+      'the pack has no ko, zh text for the map effect frost',
+    ])
+  })
+
   it('stop on a missing paragon frame', () => {
     rmSync(join(dir, 'pack/screenshot-import/frame-p4-crown.png'))
-    expect(packProblems(join(dir, 'pack'), join(dir, 'repo'), []).problems).toEqual([
+    expect(packProblems(join(dir, 'pack'), join(dir, 'repo'), APP).problems).toEqual([
       'the pack has no screenshot-import/frame-p4-crown.png',
     ])
   })
@@ -168,8 +196,7 @@ describe('pin', () => {
   const git = (cwd: string, ...args: string[]) =>
     execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' })
 
-  // A repo with the pack in export/ beside another project's folder, pushed
-  // to a bare remote.
+  // A repo that holds the pack in one of its folders, pushed to a bare remote.
   function repo(): { work: string; pack: string } {
     const work = join(dir, 'work')
     execFileSync('git', ['init', '--bare', '-q', join(dir, 'remote.git')])
@@ -179,7 +206,7 @@ describe('pin', () => {
     git(work, 'config', 'commit.gpgsign', 'false')
     git(work, 'remote', 'add', 'origin', join(dir, 'remote.git'))
     put('work/export/text/skill/en/odie.json')
-    put('work/other/notes.txt', 'a')
+    put('work/notes.txt', 'a')
     git(work, 'add', '-A')
     git(work, 'commit', '-q', '-m', 'first')
     git(work, 'push', '-q', '-u', 'origin', 'main')
@@ -203,8 +230,8 @@ describe('pin', () => {
     const pin = packCommit(pack)
     expect(pinNotice(pack, pin)).toBeNull()
 
-    put('work/other/notes.txt', 'b')
-    git(work, 'commit', '-q', '-am', 'other project')
+    put('work/notes.txt', 'b')
+    git(work, 'commit', '-q', '-am', 'outside the folder')
     expect(pinNotice(pack, pin)).toBeNull()
 
     put('work/export/text/skill/en/eironn.json')

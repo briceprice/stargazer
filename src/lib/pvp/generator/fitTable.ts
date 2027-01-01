@@ -1,16 +1,17 @@
-/* Makes the fit table (pvp/fits.bin in the data pack) for npm run fits
- * (scripts/fits.ts), which loads this module through Vite. A row is one
- * lineup of the data file's rows of every map, placed on every preset map by
- * a fit store of its own (fit.ts), so the table holds what a visit's store
- * would come to hold.
+/* Makes the fit table for npm run fits (scripts/fits.ts), which loads this
+ * module through Vite. A row is one lineup of the PvP data, placed on every
+ * preset map by a fit store of its own (fit.ts), so the table holds what a
+ * visit's store would come to hold.
  *
  * A row is made again only when what it was made from changes: the code and
  * the maps, which the command reads itself, and `rowInputs`. That rests on a
  * row reading no hero's or phantimal's data file but its own units', except
- * through an every entry of a list it reads. */
+ * through an every entry of a list it reads, and no hero's skill file but its
+ * own units' (`rowUnits`), except through a strike goal. */
 
 import { unitData } from '@/lib/characters/unitData'
 import { MAPS } from '@/lib/maps'
+import { protections } from '@/lib/opening/before'
 import { isStrikeGoal } from '@/lib/placement/goals'
 import { PLACEMENT_LOOKUPS } from '@/lib/placement/lookups'
 import { teamLeans } from '@/lib/placement/score'
@@ -20,6 +21,11 @@ import { slBoards } from './setType'
 import { strikesOf } from './strikes'
 
 export { decodeSlData, decodeSlFits, encodeSlFits } from '../data/codec'
+
+/* What a placement reads of what heroes do as a battle starts, so that only a
+ * change to this much of it makes a table out of date. */
+export const boardProtections = (): unknown =>
+  [...protections].filter(([, given]) => given.length > 0).sort(([a], [b]) => (a < b ? -1 : 1))
 
 // Every preset, one per column of a row.
 const fitMaps = (): string[] => Object.keys(MAPS)
@@ -95,6 +101,16 @@ export function fitRow(
   }
 }
 
+const unitsOf = (data: SlData, heroes: number[], plain: boolean): number[] => {
+  const { phantimal } = teamOf(data, heroes, plain)
+  return phantimal === undefined ? heroes : [...heroes, phantimal]
+}
+
+/* The names of a lineup's units, whose own skill files its row is made from
+ * too. */
+export const rowUnits = (data: SlData, { heroes }: SlEveryMapTeam, plain: boolean): string[] =>
+  unitsOf(data, heroes, plain).flatMap((unit) => unitData(unit)?.name ?? [])
+
 /* What a lineup's row is made from, beside the code and the maps: its main
  * map, its units' data files, its heroes' leans, each list and weight in
  * `reads` as the data file holds it, an every entry with the heroes it brings
@@ -107,8 +123,7 @@ export function rowInputs(
   reads: FitReads,
 ): unknown {
   const { lists, leans, weights, ...rest } = data.placement
-  const { phantimal } = teamOf(data, heroes, plain)
-  const units = phantimal === undefined ? heroes : [...heroes, phantimal]
+  const units = unitsOf(data, heroes, plain)
   const strikes = strikesOf(data)
   return {
     home: data.maps[home]!.key,

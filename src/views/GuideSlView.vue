@@ -225,9 +225,6 @@ const noSetNotice = computed(() => {
     }
   )
 })
-// Said once each time the page opens: a Supreme League map has no recorded
-// teams yet.
-let newMapsTold = false
 const resultEl = useTemplateRef<HTMLElement>('result')
 
 // The lowest paragon a team may field, back to 0+ on each visit.
@@ -310,15 +307,6 @@ const generate = async (): Promise<void> => {
         encode: (formations) => slTeamData(file, set, picks, boards, formations),
       }
       noSet.value = set ? null : { teams: boards.length, leftOut, lowerHelps }
-      if (
-        set &&
-        !newMapsTold &&
-        chosenFor.variant === 'sl' &&
-        boards.some((b) => b.source === null)
-      ) {
-        newMapsTold = true
-        show(i18n.t('app.sl-new-maps'), 'info', 6000)
-      }
     },
     () => {
       shown.value = null
@@ -383,7 +371,7 @@ const emptyTip = computed(() =>
 <template>
   <main class="tool-page sl-page sheet-page">
     <!-- On the page background, which is dark in both looks. -->
-    <div class="sl-top page-text" data-theme="dark">
+    <div class="sl-top" data-theme="dark">
       <SlHead
         :title="i18n.t('app.sl-title')"
         beta
@@ -391,10 +379,10 @@ const emptyTip = computed(() =>
         rules
         @about="aboutOpen = true"
       />
-      <p v-if="heading?.retired" class="sl-line sl-note">
+      <p v-if="heading?.retired" class="sl-line sl-note page-text">
         {{ i18n.t('app.sl-previous-season') }}
       </p>
-      <p v-if="loadFailed" class="sl-line sl-note">
+      <p v-if="loadFailed" class="sl-line sl-note page-text">
         {{ i18n.t('app.sl-load-failed') }}
       </p>
     </div>

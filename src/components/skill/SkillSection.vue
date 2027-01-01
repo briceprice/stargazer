@@ -29,6 +29,8 @@ const props = defineProps<{
   levels: LevelRow[]
   refinements?: RefinementRow[]
   highlightLevels?: number[]
+  // A skill of one of several items on a page (SkillSectionHeader).
+  nested?: boolean
 }>()
 
 const meta = computed(() => skillMetaItems(props.numbers, props.terms, props.initialEnergy))
@@ -52,7 +54,7 @@ const renderedRefinements = computed(() =>
 
 <template>
   <section class="skill-section">
-    <SkillSectionHeader :heading :slot-tags />
+    <SkillSectionHeader :heading :slot-tags :level="nested ? 'h4' : 'h2'" />
     <p v-if="meta.length" class="skill-meta reading-meta">
       <span v-for="item in meta" :key="item.before"
         >{{ item.before
@@ -101,7 +103,7 @@ const renderedRefinements = computed(() =>
 
 <style scoped>
 .skill-section {
-  margin: var(--spacing-lg) 0;
+  margin-block: var(--spacing-lg);
 }
 
 .skill-meta {
@@ -171,6 +173,8 @@ const renderedRefinements = computed(() =>
 .skill-level-desc {
   margin: 0;
   white-space: pre-line;
+  /* Some languages join a list of tiers with slashes, a word too long for a phone. */
+  overflow-wrap: anywhere;
   flex: 1;
 }
 </style>

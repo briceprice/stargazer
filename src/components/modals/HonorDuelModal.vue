@@ -3,19 +3,23 @@ import { computed } from 'vue'
 
 import BaseModal from './BaseModal.vue'
 import SkillDuelLink from '@/components/skill/SkillDuelLink.vue'
-import SkillSection from '@/components/skill/SkillSection.vue'
+import SkillItemDetails from '@/components/skill/SkillItemDetails.vue'
 import SkillLocaleMenu from '@/components/ui/SkillLocaleMenu.vue'
 import { useModalDuelText } from '@/composables/useDuelText'
 import { useModalSkillLocale } from '@/composables/useModalSkillLocale'
 import { duelItemPart } from '@/lib/hd/interactions'
+import { HONOR_DUEL_IN_PACK } from '@/lib/hd/pack'
+import { skillItemPath } from '@/lib/skillKinds'
 import type { HonorDuelItem } from '@/lib/types/honorDuel'
+import type { TagPick } from '@/lib/types/skill'
 import { useI18nStore } from '@/stores/i18n'
-import { duelItemName, equipmentTierLabel } from '@/utils/duelCatalog'
-import { gameLabel } from '@/utils/skillLabels'
+import { duelArtifactById, duelItemKind, duelItemName } from '@/utils/duelCatalog'
+import { itemTextParts } from '@/utils/itemText'
 
 const props = defineProps<{
   show: boolean
   item: HonorDuelItem
+  initialChips?: readonly TagPick[]
 }>()
 const emit = defineEmits<{
   close: []
@@ -39,47 +43,52 @@ const text = computed(() => {
 
 const title = computed(() => text.value?.name || duelItemName(props.item, i18n.currentLocale))
 
-const tier = computed(() =>
-  props.item.kind === 'equipment'
-    ? equipmentTierLabel(props.item.item.tier, i18n.currentLocale)
-    : gameLabel('duel-artifact', i18n.currentLocale),
-)
-
-// Level 1 is the base effect, 2+ are upgrades. A level whose text repeats the
-// one before it adds no effect of its own, so it is left out.
-const levels = computed(() => {
-  const entry = text.value
-  if (!entry) return []
-  const texts = 'levels' in entry ? entry.levels : [entry.description]
-  return texts
-    .map((description, i) => ({ level: i + 1, description }))
-    .filter((row, i) => i === 0 || row.description !== texts[i - 1])
-})
-
 const settled = computed(() => failed.value || loaded.value !== null)
+
+// A switched-off artifact has no place on the page.
+const link = computed(() => {
+  const { kind, item } = props.item
+  if (!HONOR_DUEL_IN_PACK || (kind === 'artifact' && !duelArtifactById(item.id))) return undefined
+  return skillItemPath(
+    selected.value,
+    kind === 'artifact' ? 'hd-artifacts' : 'hd-equipment',
+    item.name,
+  )
+})
 
 const part = computed(() => duelItemPart(props.item.item.name))
 </script>
 
 <template>
-  <BaseModal :show :label="title" :locale-override="selected" close-on-link @close="emit('close')">
+  <BaseModal
+    :show
+    :label="title"
+    :locale-override="selected"
+    :link
+    top-anchor
+    close-on-link
+    @close="emit('close')"
+  >
     <template #header-buttons>
       <SkillLocaleMenu mode="select" :current="selected" @select="apply" />
     </template>
 
     <template #default>
-      <h1 class="detail-title">{{ title }}</h1>
-      <div class="meta-chips" :lang="i18n.currentLocale">
-        <span class="meta-chip">{{ tier }}</span>
-      </div>
-
-      <template v-if="settled">
-        <SkillSection v-if="levels.length" :levels />
-        <p v-else class="details-pending" :lang="i18n.currentLocale">
-          {{ i18n.t(failed ? 'app.skill-load-failed' : 'app.skill-details-pending') }}
-        </p>
-        <SkillDuelLink v-if="part" :part :name="duelItemName(item, i18n.currentLocale)" />
-      </template>
+      <SkillItemDetails
+        :title
+        :slug="item.item.name"
+        :tags="link ? item.item.tags : undefined"
+        :facts="[duelItemKind(item, i18n.currentLocale)]"
+        :parts="settled ? itemTextParts(text) : null"
+        :failed
+        :initial-chips
+      >
+        <SkillDuelLink
+          v-if="settled && part"
+          :part
+          :name="duelItemName(item, i18n.currentLocale)"
+        />
+      </SkillItemDetails>
     </template>
   </BaseModal>
 </template>

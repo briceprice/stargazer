@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/* The mechanic filter of a hero list: a menu of every tag with its modifiers
+/* The mechanic filter of a list: a menu of the tags with their modifiers
    and of the energy filter, the pick's own controls beside it (a tag's
    modifiers as chips, the energy value's stepper), and a switch that lays the
    menu out as a row of chips instead. In that row the pick's controls follow
@@ -21,30 +21,39 @@ import { guidePath } from '@/lib/guide'
 import {
   ENERGY_KEY,
   ENERGY_MIN,
+  inMenus,
   isEnergyPick,
   matchesMechanic,
   mechanicKeys,
   pickKey,
   type MechanicPick,
+  type Tagged,
 } from '@/lib/mechanics'
-import { addModifier, tagPick } from '@/lib/tags'
-import type { CharacterType } from '@/lib/types/character'
+import { addModifier, tagPick, tagVocabulary } from '@/lib/tags'
 import type { TagPick } from '@/lib/types/skill'
 import { useI18nStore } from '@/stores/i18n'
+import { interpolate } from '@/utils/interpolate'
 import {
   mechanicLabel,
   mechanicPickLabel,
   modifierLabel,
   modifierLabelParts,
 } from '@/utils/skillLabels'
-import { loadTagVocabulary } from '@/utils/tagData'
+import { loadTagVocabulary, modifierKind } from '@/utils/tagData'
 
-const { pool } = defineProps<{ pool: readonly CharacterType[] }>()
+const { pool, listed } = defineProps<{
+  pool: readonly Tagged[]
+  // The whole list, whose mechanics the menu offers. Without it, the heroes'.
+  listed?: readonly Tagged[]
+}>()
 const model = defineModel<MechanicPick | null>({ default: null })
 
 const i18n = useI18nStore()
 const lang = computed(() => i18n.currentLocale)
-const vocabulary = loadTagVocabulary()
+const vocabulary = computed(() =>
+  listed ? tagVocabulary(listed, modifierKind) : loadTagVocabulary(),
+)
+const hasEnergy = computed(() => !listed || listed.some(({ energy }) => energy?.some((n) => n > 0)))
 
 // In a phone's control rows the filter stays a menu, with no way to expand it:
 // the chip row would take most of a small sheet.
@@ -54,6 +63,19 @@ const expanded = computed(() => wantsChips.value && place.value === null)
 const segment = computed(() =>
   place.value !== null ? undefined : expanded.value ? 'minus' : 'plus',
 )
+
+const pickedKey = computed(() => (model.value ? pickKey(model.value) : null))
+
+// A link can pick a tag the menu does not offer. It is listed while it is
+// picked, so the list never looks filtered by nothing.
+const listedKeys = computed(() =>
+  mechanicKeys(vocabulary.value).filter((key) => key !== ENERGY_KEY || hasEnergy.value),
+)
+const keys = computed(() =>
+  listedKeys.value.filter((key) => inMenus(key) || key === pickedKey.value),
+)
+const more = computed(() => listedKeys.value.length - keys.value.length)
+const moreLabel = computed(() => interpolate(i18n.t('app.mechanics-more-short'), { n: more.value }))
 
 const count = (pick: MechanicPick): number => pool.filter((c) => matchesMechanic(c, pick)).length
 
@@ -66,13 +88,15 @@ const energyAbove = computed({
   },
 })
 
-// An entry no hero in the pool can match is a dead end. For a tag that is a
+// An entry nothing in the pool can match is a dead end. For a tag that is a
 // zero count; the energy entry at zero can still be stepped down, so it is one
-// only when no hero has any energy.
+// only when nothing there has any energy.
 const items = computed(() =>
-  mechanicKeys(vocabulary).map((key) => {
-    const info = vocabulary.get(key)
-    const pick: MechanicPick = info ? tagPick(key, vocabulary) : { energyAbove: energyAbove.value }
+  keys.value.map((key) => {
+    const info = vocabulary.value.get(key)
+    const pick: MechanicPick = info
+      ? tagPick(key, vocabulary.value)
+      : { energyAbove: energyAbove.value }
     const matching = count(pick)
     return {
       key,
@@ -84,14 +108,13 @@ const items = computed(() =>
       mods: (info && !info.solo ? info.mods : []).map((mod) => ({
         mod,
         pick: { tag: key, mods: [mod] },
-        ...modifierLabelParts(mod, lang.value),
+        ...modifierLabelParts(mod, key, lang.value),
         count: count({ tag: key, mods: [mod] }),
       })),
     }
   }),
 )
 
-const pickedKey = computed(() => (model.value ? pickKey(model.value) : null))
 const pickedTag = computed(() => (model.value && !isEnergyPick(model.value) ? model.value : null))
 const energyCount = computed(() => count({ energyAbove: energyAbove.value }))
 
@@ -106,7 +129,7 @@ const triggerLabel = computed(() =>
 // so a zero is a dead end; an active chip shows the current count.
 const chips = computed(() => {
   const pick = pickedTag.value
-  const info = pick && vocabulary.get(pick.tag)
+  const info = pick && vocabulary.value.get(pick.tag)
   if (!pick || !info || info.solo) return []
   return info.mods.map((mod) => {
     const active = pick.mods.includes(mod)
@@ -118,7 +141,7 @@ const chips = computed(() => {
       mod,
       toggled,
       chip: {
-        label: modifierLabel(mod, lang.value),
+        label: modifierLabel(mod, pick.tag, lang.value),
         count: matching,
         active,
         disabled: !active && matching === 0,
@@ -157,20 +180,19 @@ function toggle(item: { key: string; pick: MechanicPick }) {
 </script>
 
 <template>
-  <div class="mechanics" :class="{ placed: place !== null }">
+  <div class="mechanics" :class="{ placed: place !== null, unfolded: expanded }">
     <DropdownSelect
       class="menu"
       large
       floating
       clearable
-      :click-only="expanded"
+      :unfolded="expanded"
       :label="triggerLabel"
       :lit="model !== null && !expanded"
       :segment
       :segment-label="i18n.t(expanded ? 'app.mechanics-collapse' : 'app.mechanics-expand')"
       @clear="model = null"
       @segment="setExpanded(!expanded)"
-      @open="expanded && setExpanded(false)"
     >
       <template #icon>
         <IconFilter :size="15" />
@@ -265,6 +287,7 @@ function toggle(item: { key: string; pick: MechanicPick }) {
           />
         </template>
       </template>
+      <FilterChip v-if="more > 0" class="more" :label="moreLabel" :to="guidePath('mechanics')" />
     </div>
   </div>
 </template>
@@ -272,6 +295,12 @@ function toggle(item: { key: string; pick: MechanicPick }) {
 <style scoped>
 .mechanics {
   display: contents;
+}
+
+/* What the menu unfolds stands under the row's other controls. */
+.tray,
+.mods {
+  order: 1;
 }
 
 /* A phone row sizes each control as one box. */
@@ -283,6 +312,10 @@ function toggle(item: { key: string; pick: MechanicPick }) {
 
 .menu {
   --dropdown-trigger-min-width: var(--dropdown-large-width);
+}
+
+.unfolded .menu {
+  --dropdown-trigger-min-width: 0;
 }
 
 .menu-body {

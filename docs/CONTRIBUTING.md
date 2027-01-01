@@ -31,7 +31,7 @@ npm run type-check    # vue-tsc
 npm run test          # all tests (test:unit, test:it, test:watch)
 npm run data          # copy the data pack into src/pack/ (dev, test and check run it first)
 npm run data:pin      # record in data.lock the data pack version the build uses
-npm run fits          # make the data pack's fit table in the DATA_PACK_DIR folder
+npm run fits          # work out the team generator's fits, into the DATA_PACK_DIR folder
 npm run notes         # list where a skill note's translations differ from its English
 ```
 
@@ -47,7 +47,7 @@ The hero list finds the character automatically. A missing hero portrait or skil
 
 ### Adding an arena map
 
-Add `src/data/arena/<key>.json` with a `name`, the tile lists and an `id` no other map uses; `src/lib/maps.ts` finds it by file name and refuses a duplicate `id`. A map file holds the layout alone. Links carry the `id`, so it never changes while the map exists; a season's preset maps take over the ids the previous season's presets free up. The per-board map lists of Supreme League and Guild Duel are in `src/data/maps.json`, which the `TEAM_VARIANTS` rows in `src/lib/teams/modes.ts` read, with each board's buff tiles and the name of each buff's text under `src/locales/buff/` ([Teams](/docs/architecture/TEAMS.md)). A new buff also needs its name for the Map Editor's brush in `src/locales/app/<id>.json` and a link id in `src/lib/teams/wire.ts`. A rotation edits a list's maps and buffs together, and the replay-frame reader then needs checking against frames of the new maps ([Screenshot Import](/docs/architecture/IMPORT.md#replay-frames)).
+Add `src/data/arena/<key>.json` with a `name`, the tile lists and an `id` no other map uses; `src/lib/maps.ts` finds it by file name and refuses a duplicate `id`. A map file holds the layout alone. Links carry the `id`, so it never changes while the map exists; a season's preset maps take over the ids the previous season's presets free up. The per-board map lists of Supreme League, Supreme Arena, Guild Duel and Treasure Rush are in `src/data/maps.json`, which the `TEAM_VARIANTS` rows in `src/lib/teams/modes.ts` read, with each board's buff tiles and the name of each buff's text under `src/locales/buff/`, and the name of the effect on a whole board, if it has one ([Teams](/docs/architecture/TEAMS.md)). A new buff also needs its name, which the Map Editor's brush and the buff's popup show, in `src/locales/app/<id>.json` and a link id in `src/lib/teams/wire.ts`. A rotation edits a list's maps, buffs and effects together, and the replay-frame reader then needs checking against frames of the new maps ([Screenshot Import](/docs/architecture/IMPORT.md#replay-frames)).
 
 ### Adding a skill
 
@@ -69,7 +69,7 @@ Placement, moves, swaps and removal live in `src/lib/characters/` and run inside
 
 A unit's placement rule is in `rules` in its data file, and its words are defined in `src/lib/types/rule.ts` ([Placement](/docs/architecture/PLACEMENT.md)). After a change, run `npx vitest run tests/unit/rules.test.ts tests/unit/placement`. A new goal word or field also goes in the scorer (`src/lib/placement/score.ts`) and in a unit test of its own, and a new goal word in the goal table in [Placement](/docs/architecture/PLACEMENT.md#scoring).
 
-To see how a change moves real teams, run the measuring test, `tests/placement/engine.test.ts`, whose header lists its settings. The lists, leans and weights come in the PvP data file, so a change to them arrives with the next copy of it.
+To see how a change moves real teams, run the measuring test, `tests/placement/engine.test.ts`, whose header lists its settings. The lists, leans and weights come with the PvP data, so a change to them arrives with its next update.
 
 ### Styles
 

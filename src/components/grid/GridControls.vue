@@ -39,6 +39,10 @@ defineProps<{
   hideTeamControls?: boolean
   // Hides Generate alone (an Honor Duel board: formations come from Arena records).
   hideGenerate?: boolean
+  // The Opening list: leaves out what only changes how the board is seen. On a
+  // phone its step buttons take the place of Generate and Clear in the bar, and
+  // the settings join the top row, so that board and step fit one screen.
+  opening?: boolean
   // Shows the "Wrap" boards-layout toggle (Teams only); the Arena never renders it.
   showWrapToggle?: boolean
   // Hides the Grid Info chip (map-editor painting suppresses every grid-info
@@ -46,8 +50,7 @@ defineProps<{
   hideGridInfo?: boolean
   // Shows the Format menu (Arena team tabs; Teams 1v1 mode only).
   showFormatMenu?: boolean
-  // Two-step confirm on Clear, whose armed step also offers clearing one side
-  // (Teams only; the Arena clears instantly).
+  // Clear asks twice, and offers one side (Teams only). On a phone it always asks.
   confirmClear?: boolean
   // Shows the Data button after Download (Teams only).
   showDataButton?: boolean
@@ -72,25 +75,31 @@ const clearSides = computed((): ClearSide[] =>
     .filter((team) => team === Team.ALLY || !teamView.value)
     .map((team) => ({ team, disabled: !grids.sideHasContent(team, 'all') })),
 )
+
+const boardsKey = computed(() =>
+  grids.contexts.map((ctx) => `${ctx.id}:${ctx.kind}:${ctx.currentMap}`).join(' '),
+)
 </script>
 
 <template>
   <div class="grid-controls wide-controls">
     <!-- Row 1: grid display toggles (plus the page's own, e.g. the mode picker) -->
     <div class="controls-row controls-toggles">
-      <PageControlsItem place="settings">
+      <PageControlsItem :place="opening ? 'top' : 'settings'">
         <slot name="toggles-start" />
         <ToggleChip v-if="showWrapToggle" v-model="wrap" :label="i18n.t('app.wrap')" />
         <GridInfoToggle v-if="!hideGridInfo" />
-        <GridSkillsToggle v-model="showSkills" />
+        <GridSkillsToggle v-if="!opening" v-model="showSkills" />
         <GridFormatMenu v-if="showFormatMenu" />
-        <ToggleChip v-model="flatView" :label="i18n.t('app.flat')" />
-        <ToggleChip v-model="grids.inverted" :label="i18n.t('app.invert')" />
-        <ToggleChip
-          v-model="teamView"
-          :disabled="disableTeamView"
-          :label="i18n.t('app.team-view')"
-        />
+        <template v-if="!opening">
+          <ToggleChip v-model="flatView" :label="i18n.t('app.flat')" />
+          <ToggleChip v-model="grids.inverted" :label="i18n.t('app.invert')" />
+          <ToggleChip
+            v-model="teamView"
+            :disabled="disableTeamView"
+            :label="i18n.t('app.team-view')"
+          />
+        </template>
       </PageControlsItem>
     </div>
 
@@ -101,7 +110,11 @@ const clearSides = computed((): ClearSide[] =>
         <slot name="actions-start" />
       </span>
       <span class="actions-group">
-        <GridGenerateButton v-if="!hideTeamControls && !hideGenerate" :from="generatorFrom" />
+        <GridGenerateButton
+          v-if="!hideTeamControls && !hideGenerate"
+          :from="generatorFrom"
+          :in-menu="opening"
+        />
         <PageControlsItem place="bar">
           <ControlButton
             :label="i18n.t('app.link')"
@@ -128,10 +141,12 @@ const clearSides = computed((): ClearSide[] =>
         <PageControlsItem place="more">
           <DataButton v-if="showDataButton" />
         </PageControlsItem>
-        <PageControlsItem place="danger">
+        <PageControlsItem :place="opening ? 'danger' : 'bar'" v-slot="{ placed }">
+          <!-- The key drops a first press once the boards or the layout change. -->
           <ClearButton
             v-if="!hideTeamControls"
-            :confirm-first="confirmClear"
+            :key="`${placed} ${boardsKey}`"
+            :confirm-first="confirmClear || placed"
             :sides="confirmClear ? clearSides : undefined"
             @click="handleClearAll"
             @clear-side="handleClearSide"

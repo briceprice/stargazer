@@ -27,6 +27,7 @@ import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
 import IconTiles from '@/components/ui/IconTiles.vue'
+import IconTrash from '@/components/ui/IconTrash.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -100,9 +101,10 @@ const SKILL = {
         <HelpBasicsPicture kind="target" />
         <h3>Skill targeting</h3>
         <p>
-          Turn on <b>Skills</b>. Arrows show which enemy each hero goes after, and skill ranges show
+          With <b>Skills</b> on, arrows show which enemy each hero goes after, and skill ranges show
           up on the map. Its menu turns these off for one hero or artifact at a time, or for all of
-          Ally or Enemy.
+          Ally or Enemy. A faint dashed arrow points at a hero who is passed over because they can't
+          be targeted as the battle starts.
         </p>
       </li>
       <li>
@@ -122,7 +124,10 @@ const SKILL = {
         <p>
           Pick an effect in <b>Mechanics</b>, above the hero list, like <b>Summon</b> or
           <b>Energy Denial</b>. Some narrow further, like <b>Temp Buff</b> to <b>Opening</b>.
-          <span class="help-mouse"><b>+</b> lays every mechanic out as buttons.</span>
+          <span class="help-mouse"
+            ><b>+</b> lays the main mechanics out as buttons, and the last button leads to the
+            rest.</span
+          >
         </p>
       </li>
     </ol>
@@ -137,8 +142,8 @@ const SKILL = {
         <ol class="help-steps">
           <li>
             <span>
-              Choose the number of <b>Maps</b>, from 1 to 5. <b>SL</b>, <b>GD</b> and <b>TR</b> load
-              the Supreme League, Guild Duel and Treasure Rush maps.
+              Choose the number of <b>Maps</b>, from 1 to 5. <b>SL</b>, <b>SA</b>, <b>GD</b> and
+              <b>TR</b> load the Supreme League, Supreme Arena, Guild Duel and Treasure Rush maps.
             </span>
           </li>
           <li>
@@ -401,7 +406,10 @@ const SKILL = {
           <b>Fill</b> paints every tile with the chosen type. <b>Clear</b> puts the arena back the
           way it was. Both remove all heroes.
         </li>
-        <li>A buff brush puts a buff on an ally or enemy tile, and <b>No Buff</b> takes it off.</li>
+        <li>
+          A buff brush puts a buff on an ally or enemy tile, and <b>No Buff</b> takes it off. A tile
+          with a buff can be a <b>Hidden Tile</b> as well.
+        </li>
         <li>A shared link keeps your edited map.</li>
       </ul>
     </div>
@@ -413,8 +421,8 @@ const SKILL = {
       <HelpGeneratorPicture />
       <div class="help-side">
         <p class="help-lead">
-          Get a team for each map of a match of 1 to 5 maps, Supreme League and Guild Duel included,
-          made from your own heroes and picked from games players recorded.
+          Get a team for each map of a match of 1 to 5 maps, Supreme League and Supreme Arena
+          included, made from your own heroes and picked from games players recorded.
         </p>
         <ol class="help-steps">
           <li>
@@ -460,8 +468,8 @@ const SKILL = {
           <li>
             <span>
               Choose the number of <b>Maps</b>, then the maps as on the
-              <RouterLink to="/teams">Teams page</RouterLink>: <b>SL</b>, <b>GD</b> and
-              <b>TR</b> for the Supreme League, Guild Duel and Treasure Rush maps, or
+              <RouterLink to="/teams">Teams page</RouterLink>: <b>SL</b>, <b>SA</b>, <b>GD</b> and
+              <b>TR</b> for the Supreme League, Supreme Arena, Guild Duel and Treasure Rush maps, or
               <b>Default</b> to use map 1 for every grid. Then press <b>Generate</b>.
             </span>
           </li>
@@ -610,9 +618,9 @@ const SKILL = {
           <li>
             <span>
               In the Arena, open the <b>Honor Duel</b> tab. The grid changes to an Honor Duel grid
-              of its own, and your Arena grid is kept. Pick the map
-              <span class="help-wide">next to <b>Map</b></span
-              ><span class="help-phone">in the <b>Map</b> menu</span>.
+              of its own, and your Arena grid is kept. Pick the map in the menu
+              <span class="help-wide">at the right end of the tabs</span
+              ><span class="help-phone">above the grid</span>.
             </span>
           </li>
           <li>
@@ -784,7 +792,8 @@ const SKILL = {
         <div class="help-rows">
           <span><kbd>Ctrl</kbd> <kbd>K</kbd></span>
           <p>
-            Search heroes and skills from any page. On a Mac, it's
+            Search heroes, phantimals, artifacts, Honor Duel and the guide from any page. On a Mac,
+            it's
             <span class="help-keys"><kbd>⌘</kbd> <kbd>K</kbd>.</span>
           </p>
           <span><kbd>/</kbd></span>
@@ -868,25 +877,26 @@ const SKILL = {
       <li>
         <IconChevronRight :size="18" />
         <span>
-          In the Arena,
-          <span class="help-wide">the <b>Map</b> buttons above the hero list load</span
-          ><span class="help-phone">the <b>Map</b> menu above the hero list loads</span> the Supreme
-          League, Guild Duel and Treasure Rush maps, with their buff tiles.
+          In the Arena, the map menu <span class="help-wide">at the right end of the tabs</span
+          ><span class="help-phone">above the grid</span> loads the Supreme League, Supreme Arena,
+          Guild Duel and Treasure Rush maps, with their buff tiles. An icon at the top left shows
+          any map-wide effect.
         </span>
       </li>
       <li>
         <IconFilter :size="18" />
         <span>
           The <b>Guide</b> has a
-          <RouterLink :to="guidePath('mechanics')">Mechanics page</RouterLink> with every hero for
-          each mechanic. Pick two or more to see who has them all.
+          <RouterLink :to="guidePath('mechanics')">Mechanics page</RouterLink> with every hero,
+          phantimal, artifact and Honor Duel item for each mechanic. Pick two or more to see who has
+          them all, or pick a hero or an item to see its mechanics.
         </span>
       </li>
       <li>
         <IconGlobe :size="18" />
         <span
-          ><RouterLink to="/skills">Skill pages</RouterLink> can be read in 16 languages, artifact
-          and phantimal text included. Use the menu at the top of the page.</span
+          ><RouterLink to="/skills">Skill pages</RouterLink> can be read in 16 languages: heroes,
+          phantimals, artifacts and Honor Duel. Use the menu at the top of the page.</span
         >
       </li>
       <li>
@@ -908,7 +918,7 @@ const SKILL = {
         <span>
           <b>Clear</b
           ><span class="help-phone"
-            >, under <span class="help-inline-btn"><IconMore :size="13" /></span>,</span
+            >, <span class="help-inline-btn"><IconTrash :size="13" /></span>,</span
           >
           empties the grids but keeps the team you loaded, so <b>Save</b> still updates it.
         </span>

@@ -19,12 +19,12 @@ Two facts shape the design. Stargazer's seasonal ids restart each season (artifa
 | ----------------------------------- | ------------------------------------------------------------------------- | ----------- |
 | Phantimal id, faction, range, flags | `src/data/seasonal/phantimal/<slug>.json`                                 | pack update |
 | Phantimal names                     | `src/locales/seasonal/phantimal/`                                         | pack update |
-| Phantimal skill text                | data pack, one file per language                                          | pack update |
+| Phantimal skill text                | data pack                                                                 | pack update |
 | Artifact id and stats               | `src/data/seasonal/artifact/` (pre-season: `src/data/artifact/`, by hand) | pack update |
 | Artifact names                      | `src/locales/seasonal/artifact/`                                          | pack update |
-| Artifact effect text                | data pack, one file per language, pre-season included                     | pack update |
-| Charm text                          | data pack, one file per language                                          | pack update |
-| Each hero's charm and charm types   | data pack, `text/skill/hero-charms.json`, one file for every language     | pack update |
+| Artifact effect text                | data pack, pre-season included                                            | pack update |
+| Charm text                          | data pack                                                                 | pack update |
+| Each hero's charm and charm types   | data pack                                                                 | pack update |
 | Charm tags and rules                | `src/data/seasonal/charm/<id>.json`, only for a charm that has any        | hand        |
 | Phantimal and artifact tags         | `tags` in each phantimal and artifact data file                           | hand        |
 | Phantimal skills, artifact arrows   | `src/lib/skills/seasonal/phantimal.ts`, `src/lib/skills/artifact.ts`      | hand        |
@@ -85,7 +85,7 @@ The Format menu's Non-Seasonal switch keeps phantimals and the season's artifact
 
 ## Phantimal and artifact tags
 
-Phantimal and artifact data files, the six pre-season artifacts included, can carry a hand-written `tags` list, which the Seasonal list's filter reads. It names each hero tag whose effect appears anywhere in the skill or effect text. A file without the field has no tags.
+Phantimal and artifact data files, the six pre-season artifacts included, carry hand-written `tags` in the form a hero's take ([Mechanic tags](./SKILLS.md#mechanic-tags)), with places of their own. The Mechanics guide shows them all. The Seasonal list and the Skills pages filter by them as a hero list does ([The mechanic filter](./SKILLS.md#the-mechanic-filter)).
 
 ```json
 {
@@ -93,54 +93,54 @@ Phantimal and artifact data files, the six pre-season artifacts included, can ca
   "name": "hurricane",
   "season": 8,
   "stats": { "hp": 23.9, "def": 44.9, "ranged-def": 18.2 },
-  "tags": ["haste", "temp-buff"]
-}
-```
-
-## Charms
-
-A charm is a four-tier skill upgrade shared by several heroes, so its text is stored once under its id (the season and the charm's place in the season's list, `s8-1`) and each hero points to it. The charms' text sits in each language's skill text folder, in a file whose name starts with an underscore, which the route and hero walks skip.
-
-Which hero holds which charm comes from the data pack, in `text/skill/hero-charms.json`, one file for every language:
-
-```json
-{
-  "heroes": {
-    "contess": {
-      "charm": "s8-10",
-      "types": ["bloodlust", "blast", "arcane", "cheetah", "ruthless"],
-      "recommended": "arcane"
-    },
-    "chippy": { "charm": "s8-8" }
+  "tags": {
+    "dmg-boost": [{ "level": 1, "mods": ["ally"] }],
+    "haste": [{ "level": 7, "mods": ["ally", "global"] }],
+    "knockback": [{ "level": 1 }]
   }
 }
 ```
 
-| Field         | Type     | Meaning                                                                                                     |
-| ------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `heroes`      | object   | One entry per hero with a charm, keyed by the hero's data file name.                                        |
-| `charm`       | string   | The hero's charm: the id its text is stored under.                                                          |
-| `types`       | string[] | The charm types the hero can use, in the game's order. Left out for a hero with none.                       |
-| `recommended` | string   | The type the game marks as recommended, one of `types`. Left out with `types`, or when the game marks none. |
+| Field                | In          | Holds                                                                                                                                          |
+| -------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tags`               | both        | One key per tag, with a list of effects. Left out when there are none.                                                                         |
+| `level`              | an artifact | The first level whose text has the effect.                                                                                                     |
+| `skill1` to `skill5` | a phantimal | The skill that has the effect, by its place in the game's order, and the first level whose text has it: `"energy-battery": [{ "skill4": 2 }]`. |
+| `mods`               | both        | The modifiers that describe the effect. Left out when there are none.                                                                          |
 
-`loadCharms` (`src/lib/dataLoader.ts`) groups the list into charms, each with the heroes sharing it. A copy of the site without the data pack has no list, so it runs with no charms, and none of the tags and rules below. A build stops when the pack holds charm text without this list, or the list without charm text.
+An effect names one place. `skill2` is a phantimal's second skill, while on a hero it is the slot after the ultimate, so the site shows a phantimal's skill by its own name and never by a hero's label. An artifact belongs to no unit, so what it gives a team is `ally` and never `self`. A test holds every place to the English skill text.
 
-A charm type is a named pair of stat bonuses for Mythic charms; a hero can use some of the types, and the game recommends one of them. Each language's skill text folder names the types in `_charm-types.json`, keyed by type in the order the list shows them, each with a `name` and its `bonus` lines, and `images/seasonal/charm/<type>.png` holds a type's symbol. A build stops when a named type has no picture.
+## Charms
 
-The Arena tab's Charms list shows both (`src/components/charm/CharmSelection.vue`), with a filter over the charms' tags. A copy of the site with no charms has no Charms list. Names and text follow the reader's skill-text language, so the types appear once that language has loaded. Neither goes on a board, so a click opens the details as a right-click or a hold does ([Board Input](./DRAG_AND_DROP.md)).
+A charm is a four-tier skill upgrade shared by several heroes, so its text is stored once under its id (the season and the charm's place in the season's list, `s8-1`) and each hero points to it.
+
+Which hero holds which charm comes from the data pack. `loadCharms` (`src/lib/dataLoader.ts`) groups the list into charms, each with the heroes sharing it. A copy of the site without the data pack has no list, so it runs with no charms, and none of the tags and rules below. A build stops when the pack has the charms' text but not this list, or the list but not the text.
+
+A charm type is a named pair of stat bonuses for Mythic charms; a hero can use some of the types, and the game recommends one of them. The types' names, bonuses and symbols come with the data pack, and a build stops when a type has no symbol.
+
+The Arena tab's Charms list shows both (`src/components/charm/CharmSelection.vue`), with the filter of every list over the charms' tags. A copy of the site with no charms has no Charms list. Names and text follow the reader's skill-text language, so the types appear once that language has loaded. Neither goes on a board, so a click opens the details as a right-click or a hold does ([Board Input](./DRAG_AND_DROP.md)).
 
 What is written by hand about a charm sits in `src/data/seasonal/charm/<id>.json`, a file that exists only for a charm with tags or rules:
 
 ```json
 {
   "id": "s8-10",
-  "tags": { "temp-buff": { "tiers": [1, 2, 3, 4], "mods": ["orion", "perseus"] } }
+  "tags": {
+    "atk-up": { "tiers": [1, 2, 3, 4], "mods": ["ally"] },
+    "heal-synergy": { "tiers": [1, 2, 3, 4] },
+    "healing-up": { "tiers": [3, 4], "mods": ["self"] },
+    "temp-buff": { "tiers": [1, 2, 3, 4], "mods": ["ally", "orion", "perseus"] }
+  }
 }
 ```
 
 ```json
 {
   "id": "s8-11",
+  "tags": {
+    "dmg-boost": { "tiers": [1, 2, 3, 4], "mods": ["ally"] },
+    "shield": { "tiers": [3, 4], "mods": ["ally", "atk-based"] }
+  },
   "rules": [
     {
       "team": "ally",
@@ -169,7 +169,7 @@ text arrives ────▶ phase 2: text ───────▶ deploy
 mechanic known ──▶ phase 3: targeting ──▶ deploy   (one phantimal at a time)
 ```
 
-Each phase ships on its own, because a season's text arrives weeks after the flip, and an artifact's or phantimal's targeting can follow only once its mechanic is known. Phase 1 brings the new ids, names in every app locale, artifact stats, phantimal factions and ranges, and portraits. Until phase 2 brings the text, which artifacts, phantimals and charms may each get on a different build, their modals show a pending line (`app.skill-details-pending`). In phase 3 an artifact draws arrows from the deploy that adds its rule, and a phantimal's Spirit Mark from the one that sets its `targeting`.
+Each phase ships on its own, because a season's text arrives weeks after the flip, and an artifact's or phantimal's targeting can follow only once its mechanic is known. Phase 1 brings the new ids, names in every app locale, artifact stats, phantimal factions and ranges, and portraits. Until phase 2 brings the text, which artifacts, phantimals and charms may each get on a different build, their modals show a pending line (`app.skill-details-pending`). A phantimal's and an artifact's `tags` follow its text; the build notes one that has text and no tags. In phase 3 an artifact draws arrows from the deploy that adds its rule, and a phantimal's Spirit Mark from the one that sets its `targeting`.
 
 Nothing stored is rewritten at a cutover: stale teams are cleaned as they are read, and each device's arena autosave on its first visit after it. `PRE_MARKER_SEASON` does not change.
 

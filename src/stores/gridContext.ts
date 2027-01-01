@@ -45,7 +45,7 @@ import {
 import { executeClearAllCharacters, executeRemoveCharacter } from '@/lib/characters/remove'
 import { executeSwapCharacters } from '@/lib/characters/swap'
 import { decomposeUnitId } from '@/lib/characters/unitBand'
-import { UNIT_LOOKUPS, unitRange } from '@/lib/characters/unitData'
+import { unitRange } from '@/lib/characters/unitData'
 import { artifactHostHex, Grid, type GridTile } from '@/lib/grid'
 import { DUEL_ATTR_EQUIPMENT, type DuelArtifactSlot } from '@/lib/hd/board'
 import { duelBuffs } from '@/lib/hd/maps'
@@ -56,10 +56,12 @@ import {
   buffsOn,
   buffTilesOf,
   modeBuffs,
+  modeEffect,
   type ModeListKey,
   type TileBuff,
 } from '@/lib/mapModeLists'
 import { getMapByKey } from '@/lib/maps'
+import { BOARD_LOOKUPS } from '@/lib/opening/before'
 import { getClosestTargetMap } from '@/lib/pathfinding'
 import { isPermanentArtifactId } from '@/lib/seasonal'
 import { artifactCanDraw, artifactTargetArrows, type ArtifactArrow } from '@/lib/skills/artifact'
@@ -107,7 +109,7 @@ interface GridContextGlobals {
   sharedCrop?: Ref<{ minX: number; maxX: number; minY: number; maxY: number } | null>
   // The units and artifacts whose drawings the Skills dropdown has turned off.
   hiddenSkills: Ref<ReadonlySet<string>>
-  // The mode whose list gives the boards their buffs; null for none.
+  // The mode whose list gives the boards their buffs and effects; null for none.
   buffMode?: Ref<ModeListKey | null>
 }
 
@@ -135,10 +137,12 @@ export interface GridContext {
   duelArtifacts: { ally: DuelArtifactSlot | null; enemy: DuelArtifactSlot | null }
 
   // Derived (per board)
-  // The board's buffs, its mode's list's or else its own, and their tiles
-  // together.
+  // The board's buffs, its mode's list's or else its own, and the tiles a hero
+  // is stronger on.
   buffs: readonly TileBuff[]
   buffTiles: readonly number[]
+  // The effect its mode's list gives the map, by the name of its text.
+  mapEffect: string | undefined
   layout: Layout
   visibleHexes: Hex[]
   cropHexes: Hex[]
@@ -216,7 +220,7 @@ export function createGridContext(
 
   const mapConfig = getMapByKey(mapKey)
   const grid = reactive(new Grid(FULL_GRID, mapConfig)) as Grid
-  const skillManager = reactive(new SkillManager(UNIT_LOOKUPS)) as SkillManager
+  const skillManager = reactive(new SkillManager(BOARD_LOOKUPS)) as SkillManager
 
   const currentMap = ref(mapKey)
   const ownBuffs = shallowRef<readonly TileBuff[]>([])
@@ -555,6 +559,9 @@ export function createGridContext(
       return buffMode?.value ? modeBuffs(buffMode.value, currentMap.value) : ownBuffs.value
     })
     const buffTiles = computed((): readonly number[] => buffTilesOf(buffs.value))
+    const mapEffect = computed((): string | undefined =>
+      buffMode?.value ? modeEffect(buffMode.value, currentMap.value) : undefined,
+    )
     const hexScale = computed(() => hexSize.value.x / BASE_HEX_RADIUS)
     const fullBox = computed<ViewBoxBounds>(() => {
       const size = BOARD_SIZE * hexScale.value
@@ -678,8 +685,18 @@ export function createGridContext(
     // Derived like the closest-target maps: reading the slots and the grid's
     // tiles is what keeps the arrows current across placements and slot changes.
     const allArtifactArrows = computed<ArtifactArrow[]>(() => [
-      ...artifactTargetArrows(grid, Team.ALLY, slotArtifactName(artifacts.ally.value)),
-      ...artifactTargetArrows(grid, Team.ENEMY, slotArtifactName(artifacts.enemy.value)),
+      ...artifactTargetArrows(
+        grid,
+        Team.ALLY,
+        slotArtifactName(artifacts.ally.value),
+        skillManager,
+      ),
+      ...artifactTargetArrows(
+        grid,
+        Team.ENEMY,
+        slotArtifactName(artifacts.enemy.value),
+        skillManager,
+      ),
     ])
     const artifactRows = computed<SkillRow[]>(() =>
       [Team.ALLY, Team.ENEMY].flatMap((team) => {
@@ -772,6 +789,7 @@ export function createGridContext(
 
     return {
       buffs,
+      mapEffect,
       buffTiles,
       layout,
       visibleHexes,

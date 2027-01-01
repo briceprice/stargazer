@@ -1,5 +1,6 @@
 <script setup lang="ts">
-/* The Arena board's map as the tab row's menu, `SL Arena 1` to `GD Arena 3`. */
+/* The Arena board's map as a menu, each row named like `SL Arena 1`: a pick
+   moves the board onto that map with the buffs it has on that list. */
 
 import { computed } from 'vue'
 
@@ -19,5 +20,5 @@ const maps = computed(() =>
 </script>
 
 <template>
-  <MapMenu :label="held ? rowLabel(held) : i18n.t('app.arena')" :maps @select="select" />
+  <MapMenu :label="held ? rowLabel(held) : i18n.t('app.map')" :maps @select="select" />
 </template>

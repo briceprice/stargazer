@@ -22,7 +22,9 @@
    list instead of removing it, for rows that own something still open once the
    list has closed (a popup, a file dialog). `clickOnly` and the `open`
    event serve an owner that shows its options some other way and wants the
-   list only on request. */
+   list only on request. `unfolded` is for while the owner shows the options
+   itself: the trigger has no caret and no list, and a press on it is one on
+   the segment. */
 
 import { computed, onUnmounted, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
@@ -43,7 +45,7 @@ import { usePanelFit } from '@/composables/usePanelFit'
 import { useThemeRegion } from '@/composables/useThemeRegion'
 import { MAX_NAME_LENGTH } from '@/lib/names'
 import { useI18nStore } from '@/stores/i18n'
-import { isComposing } from '@/utils/keyboard'
+import { holdFocus, isComposing } from '@/utils/keyboard'
 import { opensElsewhere } from '@/utils/linkClicks'
 
 export interface DropdownItem {
@@ -69,6 +71,7 @@ const {
   lit = false,
   clearable = false,
   clickOnly = false,
+  unfolded = false,
 } = defineProps<{
   label: string
   items?: readonly DropdownItem[]
@@ -81,6 +84,7 @@ const {
   // While lit, a clear button stands in for the caret.
   clearable?: boolean
   clickOnly?: boolean
+  unfolded?: boolean
   title?: string
   action?: string
   // The segment's sign and its accessible name.
@@ -147,7 +151,7 @@ const enterList = (): void => {
 }
 const hoverTrigger = (): void => {
   leftMidRename = false
-  if (!clickOnly && !hoverPaused) onMouseEnter()
+  if (!clickOnly && !unfolded && !hoverPaused) onMouseEnter()
 }
 const leaveList = (): void => {
   if (editingKey.value === null) onMouseLeave()
@@ -158,8 +162,8 @@ const leave = (): void => {
   leaveList()
 }
 
-const focusTrigger = (): void =>
-  (triggerRef.value ?? tabbable(rootRef.value)[0])?.focus({ preventScroll: true })
+const triggerButton = (): HTMLElement | undefined => triggerRef.value ?? tabbable(rootRef.value)[0]
+const focusTrigger = (): void => triggerButton()?.focus({ preventScroll: true })
 
 // A closing list takes its rows off the page, and focus on one of them would
 // fall to <body>, so the trigger takes it. Focus a click has already moved
@@ -175,9 +179,14 @@ watch(open, (isOpen) => {
 })
 
 // The field leaves with the rename, and focus in it would fall to <body>.
+let giveFocusBack: ReturnType<typeof holdFocus> | null = null
+const beginRename = ({ key, label }: DropdownItem): void => {
+  giveFocusBack = holdFocus()
+  void startRename(key, label)
+}
 const endRename = (end: () => void): void => {
   end()
-  focusTrigger()
+  giveFocusBack?.(triggerButton())
 }
 
 // Without preventDefault the Enter would go on to press the trigger, which
@@ -252,7 +261,9 @@ const clear = (): void => {
   emit('clear')
 }
 
+// The trigger can come under the pointer as its width changes.
 const pressSegment = (): void => {
+  hoverPaused = true
   hide()
   emit('segment')
 }
@@ -275,17 +286,17 @@ const pressSegment = (): void => {
         type="button"
         class="trigger"
         :class="{ lit, clearing }"
-        :title
+        :title="unfolded ? segmentLabel : title"
         :aria-label="variant === 'icon' || $slots.label ? label : undefined"
-        :aria-expanded="open"
-        @click="toggle"
+        :aria-expanded="unfolded ? undefined : open"
+        @click="unfolded ? pressSegment() : toggle()"
         @mouseenter="hoverTrigger"
       >
         <slot name="icon" />
         <span class="trigger-label"
           ><slot name="label">{{ label }}</slot></span
         >
-        <span v-if="!clearing" class="caret"><IconCaret /></span>
+        <span v-if="!clearing && !unfolded" class="caret"><IconCaret /></span>
       </button>
     </slot>
     <!-- Beside the trigger, not in it: a button cannot hold another button. -->
@@ -364,7 +375,7 @@ const pressSegment = (): void => {
                     class="item-action"
                     :title="i18n.t('app.rename')"
                     :aria-label="i18n.t('app.rename')"
-                    @click="startRename(item.key, item.label)"
+                    @click="beginRename(item)"
                   >
                     <IconEdit :size="11" />
                   </button>

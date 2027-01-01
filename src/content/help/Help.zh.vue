@@ -27,6 +27,7 @@ import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
 import IconTiles from '@/components/ui/IconTiles.vue'
+import IconTrash from '@/components/ui/IconTrash.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -94,7 +95,8 @@ const SKILL = {
         <HelpBasicsPicture kind="target" />
         <h3>技能目标</h3>
         <p>
-          打开<b>技能</b>，箭头会显示每个英雄的攻击目标，技能范围也会标在地图上。在它的菜单里可以单独关闭某个英雄或神器的显示，也可以关闭友方或敌方全部的显示。
+          <b>技能</b
+          >开启时，箭头会显示每个英雄的攻击目标，技能范围也会标在地图上。在它的菜单里可以单独关闭某个英雄或神器的显示，也可以关闭友方或敌方全部的显示。淡色虚线箭头指向因战斗开始时无法被选中而被跳过的英雄。
         </p>
       </li>
       <li>
@@ -111,7 +113,7 @@ const SKILL = {
         <p>
           在英雄列表上方的<b>机制</b>里选一种效果，比如<b>召唤</b>或<b>削能</b>。有些还能再细分，比如<b>非永久增益</b>里的<b>开场</b>。<span
             class="help-mouse"
-            >点 <b>+</b> 可以把全部机制展开成按钮。</span
+            >点 <b>+</b> 可以把主要机制展开成按钮，其余的点最后一个按钮查看。</span
           >
         </p>
       </li>
@@ -128,7 +130,7 @@ const SKILL = {
           <li>
             <span>
               选择<b>地图</b>数量（1 到
-              5）。<b>巅峰联赛</b>、<b>公会征锋</b>和<b>纷战争锋</b>会载入对应的比赛地图。
+              5）。<b>巅峰联赛</b>、<b>巅峰竞技场</b>、<b>公会征锋</b>和<b>纷战争锋</b>会载入对应的比赛地图。
             </span>
           </li>
           <li>
@@ -346,7 +348,9 @@ const SKILL = {
         <li>
           <b>填充</b>把所有格子涂成选中的类型，<b>清除</b>把竞技场恢复原样。两者都会移除所有英雄。
         </li>
-        <li>增益笔刷会在友方或敌方格子上放置增益，<b>无增益</b>则将其移除。</li>
+        <li>
+          增益笔刷会在友方或敌方格子上放置增益，<b>无增益</b>则将其移除。带有增益的格子也可以同时设为<b>隐匿布阵区</b>。
+        </li>
         <li>分享链接会保留你编辑过的地图。</li>
       </ul>
     </div>
@@ -359,7 +363,7 @@ const SKILL = {
       <div class="help-side">
         <p class="help-lead">
           用你自己的英雄，为 1 到 5
-          张地图的比赛（包括巅峰联赛和公会征锋）的每张地图各配一支队伍，队伍都选自玩家记录的对局。
+          张地图的比赛（包括巅峰联赛和巅峰竞技场）的每张地图各配一支队伍，队伍都选自玩家记录的对局。
         </p>
         <ol class="help-steps">
           <li>
@@ -401,7 +405,7 @@ const SKILL = {
           <li>
             <span
               >选择<b>地图</b>数量，再像在<RouterLink to="/teams">阵容页面</RouterLink
-              >一样选地图：<b>巅峰联赛</b>、<b>公会征锋</b>和<b>纷战争锋</b>使用对应的比赛地图，<b>默认</b>则每个棋盘都用地图
+              >一样选地图：<b>巅峰联赛</b>、<b>巅峰竞技场</b>、<b>公会征锋</b>和<b>纷战争锋</b>使用对应的比赛地图，<b>默认</b>则每个棋盘都用地图
               1。然后点<b>生成</b>。</span
             >
           </li>
@@ -526,9 +530,10 @@ const SKILL = {
         <ol class="help-steps">
           <li>
             <span>
-              在竞技场打开<b>荣誉对决</b>标签页。棋盘会换成荣誉对决专用的棋盘，竞技场的棋盘会原样保留。在<b
-                >地图</b
-              ><span class="help-wide">旁边</span><span class="help-phone">菜单里</span>选地图。
+              在竞技场打开<b>荣誉对决</b>标签页。棋盘会换成荣誉对决专用的棋盘，竞技场的棋盘会原样保留。在<span
+                class="help-wide"
+                >标签栏右端的</span
+              ><span class="help-phone">棋盘上方的</span>菜单里选地图。
             </span>
           </li>
           <li>
@@ -665,7 +670,7 @@ const SKILL = {
         <div class="help-rows">
           <span><kbd>Ctrl</kbd> <kbd>K</kbd></span>
           <p>
-            在任何页面搜索英雄和技能，Mac 上是
+            在任何页面搜索英雄、幻灵、神器、荣誉对决和攻略，Mac 上是
             <span class="help-keys"><kbd>⌘</kbd> <kbd>K</kbd></span>
           </p>
           <span><kbd>/</kbd></span>
@@ -722,7 +727,7 @@ const SKILL = {
       <li><IconChevronRight :size="18" /><span>幻灵和神器也能像英雄一样查看技能。</span></li>
       <li>
         <IconBell :size="18" /><span
-          >有些英雄会在战斗前选择模式，例如顿里尔和纳兹。英雄身上的按钮会显示当前模式。打开<b>技能</b>后，箭头会变成该模式的颜色。<span
+          >有些英雄会在战斗前选择模式，例如顿里尔和纳兹。英雄身上的按钮会显示当前模式。<b>技能</b>开启时，箭头会变成该模式的颜色。<span
             class="help-mouse"
             >点击按钮即可切换模式。</span
           ><span class="help-touch">切换时先点英雄，再点<b>技能</b>旁边的圆形按钮。</span></span
@@ -740,21 +745,21 @@ const SKILL = {
       <li>
         <IconChevronRight :size="18" />
         <span>
-          在竞技场，英雄列表上方的<b>地图</b><span class="help-wide">按钮</span
-          ><span class="help-phone">菜单</span
-          >可以载入巅峰联赛、公会征锋和纷战争锋的地图，增益格也会一并标出。
+          在竞技场，<span class="help-wide">标签栏右端的</span
+          ><span class="help-phone">棋盘上方的</span
+          >地图菜单可以载入巅峰联赛、巅峰竞技场、公会征锋和纷战争锋的地图，增益格也会一并标出。如有全图效果，可点左上角的图标查看。
         </span>
       </li>
       <li>
         <IconFilter :size="18" /><span
           ><b>攻略</b>的<RouterLink :to="guidePath('mechanics')">机制页</RouterLink
-          >列出了每种机制的全部英雄，同时选两种以上，可以看到谁全都有。</span
+          >列出了每种机制的全部英雄、幻灵、神器和荣誉对决物品，同时选两种以上，可以看到谁全都有；选择英雄或幻灵等，可以看到其拥有的机制。</span
         >
       </li>
       <li>
         <IconGlobe :size="18" /><span
           ><RouterLink to="/skills">技能页面</RouterLink>支持 16
-          种语言，神器和幻灵的文字也一样，在页面顶部的菜单里切换。</span
+          种语言，除英雄外还有幻灵、神器和荣誉对决，在页面顶部的菜单里切换。</span
         >
       </li>
       <li>
@@ -768,9 +773,10 @@ const SKILL = {
       <li><IconDownload :size="18" /><span>阵容页面的每个棋盘都有自己的复制和下载按钮。</span></li>
       <li>
         <IconSave :size="18" /><span
+          ><b>清除</b
           ><span class="help-phone"
-            ><span class="help-inline-btn"><IconMore :size="13" /></span> 菜单里的</span
-          ><b>清除</b>会清空棋盘，但仍关联到你载入的阵容，<b>保存</b>依旧会更新它。</span
+            >（<span class="help-inline-btn"><IconTrash :size="13" /></span>）</span
+          >会清空棋盘，但仍关联到你载入的阵容，<b>保存</b>依旧会更新它。</span
         >
       </li>
     </ul>

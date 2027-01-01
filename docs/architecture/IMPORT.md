@@ -61,9 +61,9 @@ The hero table cuts every portrait over a grid of crop windows, because the in-g
 
 ## Face examples
 
-Three sources feed the hero table, assembled by `buildImportHeroTable` (`src/lib/import/references.ts`) for the worker and the tests alike. Portraits and outfits give general coverage. A file of approved face examples from the data pack, bundled into the site, covers cards the portraits cannot match; the page fetches it once per opening and hands the list to every reader with the hero part. Browser learning adds examples private to that browser. Ranking and confidence do not depend on which source a row came from.
+Three sources feed the hero table, assembled by `buildImportHeroTable` (`src/lib/import/references.ts`) for the worker and the tests alike. Portraits and outfits give general coverage. Approved face examples that ship with the site cover cards the portraits cannot match; the page fetches them once per opening and hands them to every reader with the hero part. Browser learning adds examples private to that browser. Ranking and confidence do not depend on which source a row came from.
 
-The bundled file and browser storage (`stargazer.import.learned`) share one shape, validated by `readLearnedIcons`:
+Browser storage (`stargazer.import.learned`) has this shape, validated by `readLearnedIcons`:
 
 ```json
 {
@@ -94,7 +94,7 @@ The bundled file and browser storage (`stargazer.import.learned`) share one shap
 
 A hero correction teaches the face when the reader was unsure of the hero, or named it from a face example, and the card's frame was placed surely. A doubtful frame means the crop may be off the face, and storing it would teach noise. Picking the reader's own top candidate, or no hero, takes back an earlier lesson for that face. A card named from a face example is the exception, since its top candidate is the lesson: every pick of a hero there is a lesson of its own, so a wrong one can be put right. Every import teaches the one store, in every open tab, and each reader takes the store's new list into its table before its next read.
 
-Each descriptor appears once. A local lesson for identical descriptor bytes overrides the bundled label. Different crops of one hero stay separate examples, and nothing is averaged or voted. No correction ever edits the bundled file.
+Each descriptor appears once. A local lesson for identical descriptor bytes overrides the bundled label. Different crops of one hero stay separate examples, and nothing is averaged or voted. No correction ever changes the examples that ship with the site.
 
 ## Reference pictures
 
@@ -114,17 +114,17 @@ One screenshot is reviewed at a time. Its card holds which map of the match it s
 
 ### Sides
 
-The game's Ally tab is always the viewing player, whichever side of the board they fought from, while formation screenshots and replay frames show each team on the half it fought from. Those halves are the board's sides. Swap sides (`swapSides`) therefore puts every result screenshot's Ally column on the enemy side of its board, and changes only which column's lineup a formation screenshot or replay frame takes, never its half or its tiles. It is one choice per match, since a player keeps one side for every map.
+The game's Ally tab is always the viewing player, whichever side of the board they fought from, while formation screenshots and replay frames show each team on the half it fought from. Those halves are the board's sides. Swap sides (`swapSides`) therefore puts every result screenshot's Ally column on the enemy side of its board, and changes only which column's lineup a formation screenshot or replay frame takes, never its half. The units placed by hand on a replay frame start over with it ([Replay frames](#replay-frames)). It is one choice per match, since a player keeps one side for every map.
 
 ### Formation screenshots
 
 The formation panel draws every hero at the screenshotting player's own upgrades, never at the match's. So a match's upgrades come only from its result screenshots, and its formation screenshots' cards are not used. `fitBoard` finds the board through the game's formation camera, whose squash and tilt the reader holds as its own measurements (`CAMERA`), so a fit is only a scale and a centre. The lit tiles tell which team the screenshot shows, and the map is the one whose deployment tiles for that side are exactly the lit tiles, tried among the mode's maps first and then every other map.
 
-Each portrait is taken for one of the units the side can field, best matches first. A correction counts while the side can field the unit it names, so putting a card right also puts right the portraits its misreading led to. Units a screenshot does not show are placed by hand on its board, as on a replay frame (`useTilePlacing`).
+Each portrait is taken for one of the units the side can field, best matches first. A correction counts while the side can field the unit it names, so putting a card right also puts right the portraits its misreading led to. Units a screenshot does not show are placed by hand on its board, as on a replay frame (`useTilePlacing`). When the sides are swapped those placements stay, each counting while the side can field its unit, and the corrections start over.
 
 ### Replay frames
 
-An account that cannot save a match's formations can place its heroes from paused replay frames instead, on a team of any mode the import takes. The heroes and upgrades still come from the result screenshots, and the user places each unit on the frame's tiles, which are those of its board's map. A frame's map strip only suggests its board, since a match can be imported one map at a time. A frame can be added before its map's result, and places nothing until that result is there. Its picks are tiles of its board's map, so a choice that puts the board on another map starts them over. Every Supreme League map is fought in one arena under one fixed camera, so a frame differs from the reference frame only by a scale and a shift, found by matching the arena against the data pack's picture of it. The measurements hold only while Supreme League maps are fought in that arena under that camera.
+An account that cannot save a match's formations can place its heroes from paused replay frames instead, on a team of any mode the import takes. The heroes and upgrades still come from the result screenshots, and the user places each unit on the frame's tiles, which are those of its board's map. A frame's map strip only suggests its board, since a match can be imported one map at a time. A frame can be added before its map's result, and places nothing until that result is there. Its picks are tiles of its board's map, so a choice that puts the board on another map starts them over. Swap sides starts them over too, since each half then takes the other team's lineup, and swapping back brings the earlier picks back. Every Supreme League map is fought in one arena under one fixed camera, so a frame differs from the reference frame only by a scale and a shift, found by matching the arena against the data pack's picture of it. The measurements hold only while Supreme League maps are fought in that arena under that camera.
 
 ### Record names and save
 

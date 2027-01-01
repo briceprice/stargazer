@@ -2,7 +2,8 @@
 /* The Arena tab's pane: the lists a board is built from, one on show at a time.
    The tab strip offers the lists as the tab's secondary tabs, so the host holds
    which one is open. Every list stays mounted, so its filters outlast a look at
-   another list. The maps list is the host's own, through the `maps` slot. */
+   another list. The maps list is the host's own, through the `maps` slot, and
+   so is the Opening list on the Arena page, through `opening`. */
 
 import CharacterSelection from './CharacterSelection.vue'
 import CharmSelection from './charm/CharmSelection.vue'
@@ -31,15 +32,14 @@ const {
 
 <template>
   <div v-scroll-chain class="arena-lists panel-min-height" :class="{ 'panel-fill': scrollable }">
-    <CharacterSelection v-show="list === 'characters'" :characters is-draggable>
-      <template v-if="$slots['above-icons']" #above-icons>
-        <slot name="above-icons" />
-      </template>
-    </CharacterSelection>
+    <CharacterSelection v-show="list === 'characters'" :characters is-draggable />
     <SeasonalSelection v-show="list === 'seasonal'" :artifacts :phantimals is-draggable />
     <CharmSelection v-show="list === 'charms'" />
     <div v-show="list === 'maps'">
       <slot name="maps" />
+    </div>
+    <div v-if="$slots.opening" v-show="list === 'opening'">
+      <slot name="opening" />
     </div>
   </div>
 </template>

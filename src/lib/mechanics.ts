@@ -1,13 +1,14 @@
-/* The mechanic filter of a hero list: a tag pick, or the initial energy pick.
- * The tag rules live in tags.ts; this holds the energy rule, the pick that is
- * either, and its link. Pure and free of the data loader, like tags.ts. */
+/* The mechanic filter of a hero list and of the Mechanics guide: a tag pick, or
+ * the initial energy pick. The tag rules live in tags.ts; this holds the energy
+ * rule, the pick that is either, and its link. Pure and free of the data loader,
+ * like tags.ts. */
 
-import { fromTagQuery, matchesPick, toTagQuery, type TagVocabulary } from '@/lib/tags'
+import { MECHANIC_TAGS } from '@/lib/mechanicTags'
+import { fromTagQuery, matchesPick, toTagQuery, type Tags, type TagVocabulary } from '@/lib/tags'
 import type { CharacterType } from '@/lib/types/character'
 import type { TagPick } from '@/lib/types/skill'
 
-/** The energy filter's label key, its place among the tag keys and its card's
- * id on the Mechanics guide. */
+/** The energy filter's label key and its place among the tag keys. */
 export const ENERGY_KEY = 'init-energy'
 
 export const ENERGY_MIN = 0
@@ -45,11 +46,15 @@ export const pickKey = (pick: MechanicPick): string => (isEnergyPick(pick) ? ENE
 export const tagPicksOf = (picks: readonly MechanicPick[]): TagPick[] =>
   picks.filter((pick): pick is TagPick => !isEnergyPick(pick))
 
-export function matchesMechanic(
-  hero: Pick<CharacterType, 'tags' | 'energy'>,
-  pick: MechanicPick,
-): boolean {
-  return isEnergyPick(pick) ? totalEnergy(hero) > pick.energyAbove : matchesPick(hero.tags, pick)
+/** A hero, or an item, which starts no battle with energy of its own. */
+export interface Tagged {
+  readonly tags: Tags
+  readonly energy?: CharacterType['energy']
+}
+
+export function matchesMechanic({ tags, energy }: Tagged, pick: MechanicPick): boolean {
+  if (!isEnergyPick(pick)) return matchesPick(tags, pick)
+  return energy !== undefined && totalEnergy({ energy }) > pick.energyAbove
 }
 
 /** Every mechanic a hero can be filtered by, in the order menus and the guide
@@ -57,12 +62,25 @@ export function matchesMechanic(
 export const mechanicKeys = (vocabulary: TagVocabulary): string[] =>
   [...vocabulary.keys(), ENERGY_KEY].sort()
 
+/** Whether a filter menu offers the mechanic without a link that picks it. */
+export const inMenus = (key: string): boolean =>
+  key === ENERGY_KEY || MECHANIC_TAGS.get(key)?.menu === true
+
 /** Query of a mechanic link: a tag link, or `?energy=500`. */
 export function toMechanicQuery(
   pick: MechanicPick,
 ): { tag: string; mods?: string } | { energy: string } {
   return isEnergyPick(pick) ? { energy: String(pick.energyAbove) } : toTagQuery(pick)
 }
+
+/** An address's query with the pick in place of the mechanic it named. */
+export const withMechanicQuery = <T extends object>(query: T, pick: MechanicPick | null) => ({
+  ...query,
+  tag: undefined,
+  mods: undefined,
+  energy: undefined,
+  ...(pick && toMechanicQuery(pick)),
+})
 
 /** The pick a link names, or null. A link carries a tag or an energy value.
  * One with both, with a value the filter cannot be stepped to, or with the

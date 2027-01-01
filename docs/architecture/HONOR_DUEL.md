@@ -1,6 +1,6 @@
 # Honor Duel
 
-Honor Duel is a game mode with rules of its own: a player builds a team from a shop over several rounds, and a team can field the same hero more than once. Stargazer has four parts for it. The Arena page's Honor Duel tab lists the mode's units, equipment and artifacts and shows an Honor Duel board while it is open, `/guide/hd/shop` is a calculator for the shop, and `/guide/hd/interactions` says how heroes' skills, equipment and artifacts behave in the mode.
+Honor Duel is a game mode with rules of its own: a player builds a team from a shop over several rounds, and a team can field the same hero more than once. Stargazer has five parts for it. The Arena page's Honor Duel tab lists the mode's units, equipment and artifacts and shows an Honor Duel board while it is open, `/guide/hd/shop` is a calculator for the shop, three [Skills pages](./SKILLS.md#phantimals-artifacts-and-honor-duel) list its units, artifacts and equipment with their full text, and `/guide/hd/interactions` says how heroes' skills, equipment and artifacts behave in the mode.
 
 Three things make it hard:
 
@@ -27,7 +27,7 @@ Three things make it hard:
 └─────────┬──────────┘   └─────────┬──────────┘   └─────────┬──────────┘
           ▼                        ▼                        ▼
      src/data/hd      src/data/hd, src/locales/hd   src/data/hd/shop
-                      data pack: pictures, text     data pack: odds
+                      data pack: pictures, text
 ```
 
 Arrows run from a part to what it reads. The tab's lists place their picks on the board, and the shop page and its worker exchange messages.
@@ -36,53 +36,96 @@ Arrows run from a part to what it reads. The tab's lists place their picks on th
 
 This repo holds what the code needs to list an entry, and the data pack holds the pictures and the text.
 
-| Content                                      | Files                                                                |
-| -------------------------------------------- | -------------------------------------------------------------------- |
-| Equipment and artifacts: id, tier, names     | `equipment/` and `artifact/` in `src/data/hd/` and `src/locales/hd/` |
-| Creatures: id, faction, range, names         | `src/data/hd/creature/`, `src/locales/hd/creature/`                  |
-| Trial Cards' units                           | `src/data/hd/trial.json`                                             |
-| Maps and their buffs                         | `src/data/hd/maps.json`                                              |
-| Shop prices, products and heroes             | `src/data/hd/shop/shop.json`                                         |
-| Shop products' names, the measured odds      | `src/locales/hd/shop/`, `src/data/hd/shop/odds.json`                 |
-| Pictures, effect text, creatures' skill text | data pack                                                            |
+| Content                                        | Files                                                                |
+| ---------------------------------------------- | -------------------------------------------------------------------- |
+| Equipment and artifacts: id, tier, tags, names | `equipment/` and `artifact/` in `src/data/hd/` and `src/locales/hd/` |
+| Creatures: id, faction, range, tags, names     | `src/data/hd/creature/`, `src/locales/hd/creature/`                  |
+| Trial Cards' units                             | `src/data/hd/trial.json`                                             |
+| Maps and their buffs                           | `src/data/hd/maps.json`                                              |
+| Shop prices, products and heroes               | `src/data/hd/shop/shop.json`                                         |
+| Shop products' names, the measured odds        | `src/locales/hd/shop/`, `src/data/hd/shop/odds.json`                 |
+| Pictures, effect text, creatures' skill text   | data pack                                                            |
 
 An entry's `id` is Stargazer's own number, counted from 1 in the game's listing order. A creature's is counted from 7000 instead, inside the hero ids, because a board holds a creature where it holds a hero ([Grid](./GRID.md#unit-ids)). Board links carry these ids, so an existing file's id never changes, and a new entry takes the next number after the highest in use.
 
 ### Inactive artifacts
 
-The game switches an artifact off for the mode and can switch it on again. One that is off sits in a folder named `inactive` beside the active ones, in this repo and in the pack, with files of the same shape:
+The game switches an artifact off for the mode and can switch it on again. One that is off sits in a folder named `inactive` beside the active ones, with files of the same shape:
 
-| Active                                | Inactive                                       | Holds                                       |
-| ------------------------------------- | ---------------------------------------------- | ------------------------------------------- |
-| `src/data/hd/artifact/<name>.json`    | `src/data/hd/artifact/inactive/<name>.json`    | `id` and `name`                             |
-| `src/locales/hd/artifact/<name>.json` | `src/locales/hd/artifact/inactive/<name>.json` | the name in `en`, `ja`, `ko` and `zh`       |
-| pack `images/hd/artifact/<name>.png`  | pack `images/hd/artifact/inactive/<name>.png`  | the picture                                 |
-| pack `text/hd/<lang>/artifacts.json`  | pack `text/hd/<lang>/inactive/artifacts.json`  | an entry for each name: `name` and `levels` |
+| Active                                | Inactive                                       | Holds                                 |
+| ------------------------------------- | ---------------------------------------------- | ------------------------------------- |
+| `src/data/hd/artifact/<name>.json`    | `src/data/hd/artifact/inactive/<name>.json`    | `id`, `name` and, when active, `tags` |
+| `src/locales/hd/artifact/<name>.json` | `src/locales/hd/artifact/inactive/<name>.json` | the name in `en`, `ja`, `ko` and `zh` |
 
-`src/data/hd/artifact/inactive/essail-tome.json` and the pack's `text/hd/en/inactive/artifacts.json`:
+`src/data/hd/artifact/inactive/essail-tome.json`:
 
 ```json
 { "id": 37, "name": "essail-tome" }
 ```
 
+An artifact is in one of the two places, and it keeps its `id` when it moves, so ids are unique across both. `duelCatalog` reads the names, pictures and text of both alike and lists the inactive ones apart (`duelInactiveArtifacts`). The tab's list and the board's picker offer the active ones, a board link that names an inactive one shows no artifact, and the interactions page names either.
+
+### Tags
+
+Creatures, active artifacts and equipment carry hand-written `tags`, in the form of a phantimal's or an artifact's ([Seasonal Content](./SEASONAL.md#phantimal-and-artifact-tags)). They fill the filters of the mode's lists and Skills pages and join the Mechanics guide. An entry with no effect that has a tag leaves the field out, and an inactive artifact has none.
+
+| Entry     | Where an effect sits                                              |
+| --------- | ----------------------------------------------------------------- |
+| Creature  | `skill1` to `skill4`, its skills in the game's order, always at 1 |
+| Artifact  | `level`, the first of its three levels with the effect            |
+| Equipment | `level`, always 1                                                 |
+
+`src/data/hd/equipment/light-armor.json`, `src/data/hd/artifact/proud-greaves.json` and `src/data/hd/creature/icesoul.json`:
+
 ```json
 {
-  "essail-tome": {
-    "name": "Essail Tome",
-    "levels": ["The effect at level 1.", "The effect at level 2.", "The effect at level 3."]
+  "id": 1,
+  "name": "light-armor",
+  "tier": "rare",
+  "shop": true,
+  "tags": {
+    "shield": [{ "level": 1, "mods": ["hp-based", "self"] }]
   }
 }
 ```
 
-An artifact is in one of the two places, and it keeps its `id` when it moves, so ids are unique across both. `duelCatalog` reads the names, pictures and text of both alike and lists the inactive ones apart (`duelInactiveArtifacts`). The tab's list and the board's picker offer the active ones, a board link that names an inactive one shows no artifact, and the interactions page names either.
+```json
+{
+  "id": 3,
+  "name": "proud-greaves",
+  "tags": {
+    "atk-spd-up": [{ "level": 1, "mods": ["ally"] }],
+    "unaffected": [{ "level": 2, "mods": ["ally", "opening"] }]
+  }
+}
+```
+
+```json
+{
+  "id": 7001,
+  "name": "icesoul",
+  "faction": "other",
+  "range": 1,
+  "tags": {
+    "after-defeat": [{ "skill3": 1 }],
+    "debuff": [{ "skill2": 1, "mods": ["single"] }],
+    "dmg-reduction": [{ "skill4": 1, "mods": ["self"] }],
+    "freeze": [{ "skill3": 1 }],
+    "haste-down": [{ "skill2": 1 }],
+    "shield": [{ "skill1": 1, "mods": ["atk-based", "self"] }]
+  }
+}
+```
+
+On equipment and creatures, `self` is the wearer or the creature. An artifact belongs to no unit, so what it gives is `ally`. A creature loads in the shape of a hero, which goes without its tags, since `skill2` names another skill on a hero (`loadCreatures`).
 
 ## Loading
 
-`src/utils/duelCatalog.ts` holds every glob of the equipment and the artifacts: their data files, names, pictures and text, and the creatures' skill text with it. Only the tab's lists, the mode's popups, an Honor Duel board, the shop page and the interactions page import it, each on first use, so a visit that opens none of them downloads none of it. A tab strip keeps every pane mounted, so `HonorDuelTab` mounts a list only once its tab is first shown. The lists are the tab's secondary tabs on that strip, so the Arena page holds which list is open and `HonorDuelTab` shows the one it is given.
+`src/utils/duelCatalog.ts` holds every glob of the equipment and the artifacts: their data files, names, pictures and text, and the creatures' skill text with it. Only the tab's lists, the mode's popups, an Honor Duel board, the mode's Skills pages, the Mechanics guide, the shop page and the interactions page import it, each on first use, so a visit that opens none of them downloads none of it. A tab strip keeps every pane mounted, so `HonorDuelTab` mounts a list only once its tab is first shown. The lists are the tab's secondary tabs on that strip, so the Arena page holds which list is open and `HonorDuelTab` shows the one it is given.
 
 The board's rules need none of the catalog. They read only the Trial list, the map list and the shop's facts (`src/lib/hd/`), a few small files that load with the Arena page. The board asks for the catalog when it first draws a piece of equipment (`useDuelItems`).
 
-The text loads one language at a time, and `loadHonorDuelText` fails only when a download does, so a caller can tell a failed download from text the pack lacks. The pack can lack it, since it is pinned apart from this repo, and `npm run build` then prints a note for each list with missing entries and carries on. A pack with no Honor Duel text at all leaves the tab out (`HONOR_DUEL_IN_PACK`), and an entry the pack lacks is listed by name without its details.
+`npm run data` joins each language's text into one chunk. The text loads one language at a time, and `loadHonorDuelText` fails only when a download does, so a caller can tell a failed download from text the pack lacks. The pack can lack it, since it is pinned apart from this repo, and `npm run build` then prints a note for each list with missing entries and carries on. A pack with no Honor Duel text at all leaves the tab and the mode's Skills pages out (`HONOR_DUEL_IN_PACK`), and an entry the pack lacks is listed by name without its details.
 
 ## The board
 
@@ -165,7 +208,7 @@ The page stores nothing. What a player enters lasts for the visit, and the table
 
 ### Rules
 
-- The worker is the one place that chooses the odds table: the data pack's when the pack has one, else the measured table in this repo. Everything on the page reads the repo's table: the odds view, an example shop, the checks on a shop as it is entered and the probability guide's figures. `npm run build` stops unless both tables list the same products for every source (`oddsMismatch`), so a shop the page accepts can come up under either.
+- The worker is the one place that chooses the odds table it calculates with. Everything on the page reads this repo's table: the odds view, an example shop, the checks on a shop as it is entered and the probability guide's figures. `npm run build` stops unless the worker's table lists the same products for every source as this one (`oddsMismatch`), so the worker can answer for every shop the page accepts.
 - Each answer carries its request's number, and the page drops an answer whose number is not the newest. Every set of answers a stage sends is whole and replaces the last.
 - `SHOP_LIMITS` bounds a request: the badges, the copies of a hero, and the wanted items. A request's time and memory grow with each, so a higher limit needs the heaviest request measured again. A goal whose tables would still be too large is left out and named with the answers (`MAX_SPAN_SIZE`, `MAX_NEXT_SPAN_SIZE`, `MAX_OWN_ROWS`).
 
@@ -187,6 +230,6 @@ An item's part is `src/content/hd/item/<name>/<NameCamelCase>.<lang>.vue`, and `
 
 ## Related documentation
 
-- [Grid](./GRID.md): unit ids, Trial copies, hero attributes and the map controls
+- [Grid](./GRID.md): unit ids, Trial copies, hero attributes and the map editor
 - [URL Serialization](./URL_SERIALIZATION.md): the bit and text helpers the board link shares, and how a page reads `?hd=`
 - [Board Input](./DRAG_AND_DROP.md): dragging a piece of equipment onto a unit

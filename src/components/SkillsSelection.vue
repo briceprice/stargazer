@@ -5,11 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 import CharacterFilterStrip from './CharacterFilterStrip.vue'
 import CharacterGrid from './CharacterGrid.vue'
 import CharacterIcon from './CharacterIcon.vue'
-import SkillSearchTrigger from '@/components/search/SkillSearchTrigger.vue'
 import PageControls from '@/components/ui/PageControls.vue'
-import PickerSearchRow from '@/components/ui/PickerSearchRow.vue'
 import { useCharacterFilters } from '@/composables/useCharacterFilters'
-import { fromMechanicQuery, toMechanicQuery } from '@/lib/mechanics'
+import { fromMechanicQuery, withMechanicQuery } from '@/lib/mechanics'
 import { skillPath } from '@/lib/skillPath'
 import type { CharacterType } from '@/lib/types/character'
 import type { SkillLocale } from '@/lib/types/i18n'
@@ -48,12 +46,13 @@ const {
 
 // A mechanic link (`/skills?tag=debuff&mods=global` or `/skills?energy=500`)
 // seeds the mechanic filter. First applied after mount: the baked page has no
-// query, and the first client render has to match it. Applied again on moving
-// between the index and a hero's page, which share this picker: the index's
-// list has to be the one its address names.
+// query, and the first client render has to match it. Applied again on coming
+// back to the index, whose list has to be the one its address names. The address
+// of a page names a chip of that page, and the list stays as it was filtered.
 const route = useRoute()
 const router = useRouter()
 const applyLink = () => {
+  if (route.name !== 'skills') return
   mechanicFilter.value = fromMechanicQuery(route.query, loadTagVocabulary())
 }
 onMounted(applyLink)
@@ -66,20 +65,13 @@ watch(
 // Replaced, not pushed: a pick is not a step for Back to undo.
 watch(mechanicFilter, (pick) => {
   if (route.name !== 'skills') return
-  const cleared = { tag: undefined, mods: undefined, energy: undefined }
-  void router.replace({
-    query: { ...route.query, ...cleared, ...(pick ? toMechanicQuery(pick) : {}) },
-  })
+  void router.replace({ query: withMechanicQuery(route.query, pick) })
 })
 </script>
 
 <template>
-  <div v-scroll-chain class="skills-selection">
+  <div class="skills-selection">
     <PageControls>
-      <PickerSearchRow>
-        <SkillSearchTrigger />
-      </PickerSearchRow>
-
       <CharacterFilterStrip
         v-if="!namesOnly"
         v-model:faction-filter="factionFilter"
@@ -87,6 +79,7 @@ watch(mechanicFilter, (pick) => {
         v-model:mechanic-filter="mechanicFilter"
         :characters
         :mechanic-pool
+        search
         menus-place="top"
       />
 
@@ -118,13 +111,8 @@ watch(mechanicFilter, (pick) => {
 <style scoped>
 .skills-selection {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: var(--picker-row-gap);
-  min-height: 0;
-  overflow-y: auto;
-  /* Contain overscroll so collapsing the sheet doesn't pull/refresh the page. */
-  overscroll-behavior: contain;
 }
 
 .character-cell {
@@ -146,11 +134,5 @@ watch(mechanicFilter, (pick) => {
 .hero-names .character-cell[aria-current] {
   color: var(--color-text-primary);
   font-weight: var(--control-font-weight);
-}
-
-@media (max-width: 768px) {
-  .skills-selection {
-    padding: 0 0 var(--spacing-md);
-  }
 }
 </style>

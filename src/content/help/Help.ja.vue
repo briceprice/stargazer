@@ -27,6 +27,7 @@ import IconSave from '@/components/ui/IconSave.vue'
 import IconSearch from '@/components/ui/IconSearch.vue'
 import IconSwap from '@/components/ui/IconSwap.vue'
 import IconTiles from '@/components/ui/IconTiles.vue'
+import IconTrash from '@/components/ui/IconTrash.vue'
 import UpgradeDock from '@/components/ui/UpgradeDock.vue'
 import UpgradeIcon from '@/components/ui/UpgradeIcon.vue'
 import UpgradeLayerChips from '@/components/ui/UpgradeLayerChips.vue'
@@ -100,7 +101,7 @@ const SKILL = {
         <HelpBasicsPicture kind="target" />
         <h3>スキルのターゲット</h3>
         <p>
-          「<b>スキル</b>」をオンにします。各英雄がどの敵を狙うかが矢印で示され、スキル範囲がマップ上に表示されます。「スキル」のメニューでは、英雄や残響ごとに表示をオフにできます。味方全体または敵全体の表示をまとめてオフにすることもできます。
+          「<b>スキル</b>」がオンのときは、各英雄がどの敵を狙うかが矢印で示され、スキル範囲がマップ上に表示されます。「スキル」のメニューでは、英雄や残響ごとに表示をオフにできます。味方全体または敵全体の表示をまとめてオフにすることもできます。薄い破線の矢印は、戦闘開始時に対象に選べないため飛ばされる英雄を指します。
         </p>
       </li>
       <li>
@@ -117,7 +118,7 @@ const SKILL = {
         <p>
           英雄一覧の上にある「<b>スキル効果</b>」で、「<b>召喚</b>」や「<b>SP減少・回復妨害</b>」などの効果を選びます。効果によっては、さらに細かく絞り込めます。たとえば「<b>非永続バフ</b>」は「<b>開幕</b>」に絞れます。<span
             class="help-mouse"
-            >「<b>+</b>」を押すと、すべてのスキル効果がボタンとして並びます。</span
+            >「<b>+</b>」を押すと、主なスキル効果がボタンとして並びます。残りは最後のボタンから見られます。</span
           >
         </p>
       </li>
@@ -133,7 +134,7 @@ const SKILL = {
         <ol class="help-steps">
           <li>
             <span
-              >「<b>マップ</b>」の数を1～5から選びます。「<b>頂上リーグ</b>」「<b>ギルド対決</b>」「<b>混沌の戦場</b>」を選ぶと、それぞれのモードのマップが読み込まれます。</span
+              >「<b>マップ</b>」の数を1～5から選びます。「<b>頂上リーグ</b>」「<b>殿堂アリーナ</b>」「<b>ギルド対決</b>」「<b>混沌の戦場</b>」を選ぶと、それぞれのモードのマップが読み込まれます。</span
             >
           </li>
           <li>
@@ -387,7 +388,7 @@ const SKILL = {
           「<b>塗りつぶし</b>」は、すべてのマスを選択中の種類で塗ります。「<b>クリア</b>」は、マップを元の状態に戻します。どちらを使っても、英雄はすべて盤面から外れます。
         </li>
         <li>
-          バフのブラシを使うと、味方マスや敵マスにバフを設定できます。「<b>バフなし</b>」を使うと、設定したバフを取り除けます。
+          バフのブラシを使うと、味方マスや敵マスにバフを設定できます。「<b>バフなし</b>」を使うと、設定したバフを取り除けます。バフのあるマスを、同時に「<b>非表示エリア</b>」にすることもできます。
         </li>
         <li>共有リンクには、編集したマップもそのまま含まれます。</li>
       </ul>
@@ -400,7 +401,7 @@ const SKILL = {
       <HelpGeneratorPicture />
       <div class="help-side">
         <p class="help-lead">
-          頂上リーグやギルド対決を含む1～5マップの試合に向けて、手持ちの英雄からマップごとのチームを自動編成します。チームは、プレイヤーが記録した対戦をもとに選ばれます。
+          頂上リーグや殿堂アリーナを含む1～5マップの試合に向けて、手持ちの英雄からマップごとのチームを自動編成します。チームは、プレイヤーが記録した対戦をもとに選ばれます。
         </p>
         <ol class="help-steps">
           <li>
@@ -445,7 +446,7 @@ const SKILL = {
           <li>
             <span
               >「<b>マップ</b>」の数を選び、続いて「<RouterLink to="/teams">編成</RouterLink
-              >」ページと同じ要領でマップを選びます。「<b>頂上リーグ</b>」「<b>ギルド対決</b>」「<b>混沌の戦場</b>」ではそれぞれのモードのマップを、「<b>デフォルト</b>」ではすべての盤面でマップ1を使います。最後に「<b>自動編成</b>」を押します。</span
+              >」ページと同じ要領でマップを選びます。「<b>頂上リーグ</b>」「<b>殿堂アリーナ</b>」「<b>ギルド対決</b>」「<b>混沌の戦場</b>」ではそれぞれのモードのマップを、「<b>デフォルト</b>」ではすべての盤面でマップ1を使います。最後に「<b>自動編成</b>」を押します。</span
             >
           </li>
           <li>
@@ -583,10 +584,10 @@ const SKILL = {
         <ol class="help-steps">
           <li>
             <span
-              >「アリーナ」ページで「<b>グローリーマッチ</b>」タブを開きます。盤面がグローリーマッチ専用の盤面に切り替わりますが、アリーナの盤面はそのまま残ります。マップは「<b>マップ</b>」<span
+              >「アリーナ」ページで「<b>グローリーマッチ</b>」タブを開きます。盤面がグローリーマッチ専用の盤面に切り替わりますが、アリーナの盤面はそのまま残ります。マップは、<span
                 class="help-wide"
-                >の横</span
-              ><span class="help-phone">メニュー</span>で選びます。</span
+                >タブの右端</span
+              ><span class="help-phone">盤面の上</span>にあるメニューで選びます。</span
             >
           </li>
           <li>
@@ -753,7 +754,7 @@ const SKILL = {
         <div class="help-rows">
           <span><kbd>Ctrl</kbd> <kbd>K</kbd></span>
           <p>
-            どのページからでも英雄やスキルを検索できます。Macでは
+            どのページからでも英雄、幻霊、残響、グローリーマッチ、ガイドを検索できます。Macでは
             <span class="help-keys"><kbd>⌘</kbd> <kbd>K</kbd> です。</span>
           </p>
           <span><kbd>/</kbd></span>
@@ -837,24 +838,23 @@ const SKILL = {
       <li>
         <IconChevronRight :size="18" />
         <span
-          >「アリーナ」ページでは、英雄一覧の上にある「<b>マップ</b>」<span class="help-wide"
-            >のボタン</span
-          ><span class="help-phone">メニュー</span
-          >から、頂上リーグ、ギルド対決、混沌の戦場のマップをバフマス付きで読み込めます。</span
+          >「アリーナ」ページでは、<span class="help-wide">タブの右端</span
+          ><span class="help-phone">盤面の上</span
+          >にあるマップメニューから、頂上リーグ、殿堂アリーナ、ギルド対決、混沌の戦場のマップをバフマス付きで読み込めます。マップ全体にかかる効果があれば、左上のアイコンで確認できます。</span
         >
       </li>
       <li>
         <IconFilter :size="18" />
         <span
           >「<b>ガイド</b>」の「<RouterLink :to="guidePath('mechanics')">スキル効果</RouterLink
-          >」ページでは、スキル効果ごとに該当する英雄をすべて確認できます。2つ以上選ぶと、そのすべてを持つ英雄が表示されます。</span
+          >」ページでは、スキル効果ごとに該当する英雄、幻霊、残響、グローリーマッチのアイテムをすべて確認できます。2つ以上選ぶと、そのすべてを持つものが表示されます。英雄や幻霊などを選ぶと、そのスキル効果が表示されます。</span
         >
       </li>
       <li>
         <IconGlobe :size="18" />
         <span
           ><RouterLink to="/skills">スキルページ</RouterLink
-          >は、残響や幻霊のテキストも含めて16言語で読めます。ページ上部のメニューで切り替えてください。</span
+          >は、英雄のほか幻霊、残響、グローリーマッチも16言語で読めます。ページ上部のメニューで切り替えてください。</span
         >
       </li>
       <li>
@@ -872,9 +872,9 @@ const SKILL = {
       <li>
         <IconSave :size="18" />
         <span
-          ><span class="help-phone"
-            ><span class="help-inline-btn"><IconMore :size="13" /></span>メニューの</span
-          >「<b>クリア</b>」で盤面を空にしても、読み込んだ編成は選択されたままです。「<b>保存</b>」を押すと、その編成が更新されます。</span
+          >「<b>クリア</b>」<span class="help-phone"
+            ><span class="help-inline-btn"><IconTrash :size="13" /></span></span
+          >で盤面を空にしても、読み込んだ編成は選択されたままです。「<b>保存</b>」を押すと、その編成が更新されます。</span
         >
       </li>
     </ul>

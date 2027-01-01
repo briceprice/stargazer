@@ -12,12 +12,13 @@ import SlPlacementCard from './SlPlacementCard.vue'
 import BoardThumbnail from '@/components/grid/BoardThumbnail.vue'
 import HoldRing from '@/components/ui/HoldRing.vue'
 import { useInfoTip } from '@/composables/useInfoTip'
-import { unitInspectTarget, useInspect, type InspectTarget } from '@/composables/useInspect'
+import { unitInspectTarget, useInspect } from '@/composables/useInspect'
 import { useLongPress } from '@/composables/useLongPress'
 import { usePreviewImages } from '@/composables/usePreviewImages'
 import { useUnitLabels } from '@/composables/useUnitLabels'
 import { inPhantimalBand, phantimalBandLocal } from '@/lib/characters/phantimal'
 import { decomposeUnitId } from '@/lib/characters/unitBand'
+import type { TileBuff } from '@/lib/mapModeLists'
 import {
   cardRings,
   hasCard,
@@ -26,6 +27,7 @@ import {
 } from '@/lib/placement/explain'
 import type { SwapPreview } from '@/lib/pvp/generator/swapPreview'
 import { previewUnitId, type PreviewBoard, type PreviewUnit } from '@/lib/teams/preview'
+import type { InspectTarget } from '@/lib/types/inspect'
 import { Team } from '@/lib/types/team'
 import { useGameDataStore } from '@/stores/gameData'
 import { useI18nStore } from '@/stores/i18n'
@@ -33,12 +35,12 @@ import { localizedDisplayName } from '@/utils/nameFormatting'
 
 const {
   board,
-  buffTiles = [],
+  buffs = [],
   why = null,
   swap = null,
 } = defineProps<{
   board: PreviewBoard
-  buffTiles?: readonly number[]
+  buffs?: readonly TileBuff[]
   why?: PlacementExplanation | null
   swap?: SwapPreview | null
 }>()
@@ -232,7 +234,7 @@ const unitCardAnchor = computed(() => {
     fine-ring
     :outlined="shown?.alsoFine"
     :better="shown?.better"
-    :buff-tiles
+    :buffs
     @mouseover="onOver"
     @mouseout="hoverClose"
     @click="onClick"
